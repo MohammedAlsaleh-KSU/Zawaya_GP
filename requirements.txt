@@ -1,0 +1,16 @@
+# Core Framework
+Django==5.0.1
+djangorestframework==3.14.0
+
+# Database (MySQL)
+# Note: mysqlclient requires mysql-development headers on your OS
+mysqlclient==2.2.1
+
+# Authentication (JWT for your Auth APIs task)
+djangorestframework-simplejwt==5.3.1
+
+# Security & Environment
+django-cors-headers==4.3.1
+django-environ==0.11.2
+python-dotenv==1.0.1
+
