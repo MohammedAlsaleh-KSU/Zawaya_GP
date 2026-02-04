@@ -1,6 +1,4 @@
-# 🛠️ Developer Setup Guide
-
-This guide covers the complete setup process for the backend, including fixes for common Windows/PowerShell permissions issues.
+# 🛠️ Setup Guide
 
 ## 1. Prerequisites
 
@@ -10,7 +8,7 @@ Ensure you have the following installed:
 - **Git**
 - **MySQL Server**
 
-## 2. Environment Setup (The "Golden Path")
+## 2. Environment Setup 
 
 ### Step A: Clone the Repository
 
