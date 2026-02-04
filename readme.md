@@ -13,7 +13,7 @@ Ensure you have the following installed:
 ### Step A: Clone the Repository
 
 ```bash
-git clone <repo_url>
+git clone <https://github.com/444100872/ZAWAYA>
 cd <project_directory>
 ```
 
@@ -25,7 +25,8 @@ cd <project_directory>
 
 ### Step C: Activate Environment
 
-**For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
+* **For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
+
 **Windows: Activate:.\venv\Scripts\Activate.ps1**
 
 **Mac/Linux: source venv/bin/activate**
