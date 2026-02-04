@@ -25,7 +25,8 @@ cd <project_directory>
 
 ### Step C: Activate Environment
 
-**For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
+* **For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
+
 **Windows: Activate:.\venv\Scripts\Activate.ps1**
 
 **Mac/Linux: source venv/bin/activate**
