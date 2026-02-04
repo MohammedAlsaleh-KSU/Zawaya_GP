@@ -13,7 +13,7 @@ Ensure you have the following installed:
 ### Step A: Clone the Repository
 
 ```bash
-git clone <repo_url>
+git clone <https://github.com/444100872/ZAWAYA>
 cd <project_directory>
 ```
 
