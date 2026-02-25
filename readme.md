@@ -8,7 +8,7 @@ Ensure you have the following installed:
 - **Git**
 - **MySQL Server**
 
-## 2. Environment Setup 
+## 2. Environment Setup
 
 ### Step A: Clone the Repository
 
@@ -25,9 +25,9 @@ cd <project_directory>
 
 ### Step C: Activate Environment
 
-* **For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
+- **For Windows: You must allow script execution first. Run this command: Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process**
 
-**Windows: Activate:.\venv\Scripts\Activate.ps1**
+**Windows: Activate: .\venv\Scripts\Activate.ps1 ; pip install -r requirements.txt**
 
 **Mac/Linux: source venv/bin/activate**
 
