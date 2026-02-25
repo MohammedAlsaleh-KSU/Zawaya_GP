@@ -10,6 +10,7 @@ class DesignRequest(models.Model):
     description = models.TextField()
     budget = models.DecimalField(max_digits=12, decimal_places=2)
     status = models.CharField(max_length=50, default='open')
+    created_at = models.DateTimeField(auto_now_add=True)
 
 class Proposal(models.Model):
     request = models.ForeignKey(DesignRequest, on_delete=models.CASCADE, related_name='proposals')
@@ -19,6 +20,7 @@ class Proposal(models.Model):
     expected_time = models.CharField(max_length=100) # "string" in ERD
     message = models.TextField()
     status = models.CharField(max_length=50, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
 
 # --- AI Feature: Tile Matching ---
 
