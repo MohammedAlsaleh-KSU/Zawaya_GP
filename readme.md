@@ -36,3 +36,27 @@ cd <project_directory>
 ## 3. Install Dependencies
 
 **Run this command in your terminal (ensure venv is active): pip install -r requirements.txt**
+
+
+
+
+
+
+
+
+
+
+💻 Frontend Setup (React + Vite)
+
+1️⃣ Go to frontend folder
+cd frontend
+
+2️⃣ Install frontend dependencies
+npm install
+
+3️⃣ Run frontend dev server
+npm run dev
+
+Frontend runs at:
+http://localhost:5173
+
