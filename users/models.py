@@ -1,5 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.db.models.signals import post_save
+from django.dispatch import receiver
 
 # a custom user to handle the login/auth for everyone
 class User(AbstractUser):
@@ -28,3 +30,25 @@ class Designer(models.Model):
 
     def __str__(self):
         return self.user.username
+
+
+# --- Signals to handle automatic profile creation for new users ---
+
+@receiver(post_save, sender=User)
+def create_user_profile(sender, instance, created, **kwargs):
+    """
+    This signal ensures that whenever a new User is created, 
+    a corresponding Customer, Designer, or Vendor profile is also created.
+    """
+    if created:
+        if instance.is_customer:
+            # Create a profile in the Customer table
+            Customer.objects.create(user=instance)
+            
+        elif instance.is_designer:
+            # Create a profile in the Designer table
+            Designer.objects.create(user=instance)
+            
+        elif instance.is_vendor:
+            # Create a profile in the Vendor table
+            Vendor.objects.create(user=instance)

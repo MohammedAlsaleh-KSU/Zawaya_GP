@@ -2,6 +2,10 @@ from django.db import models
 from users.models import Customer, Designer
 from products.models import Product, UploadedImage
 
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+
 # --- Design Request Workflow ---
 
 class DesignRequest(models.Model):
