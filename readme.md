@@ -46,21 +46,76 @@ cd <project_directory>
 
 
 
-💻 Frontend Setup (React + Vite)
 
 
-1️⃣ Go to frontend folder
+💻 What You Should Do To Get Frontend
+
+1️⃣ Update your repo
+
+git checkout main
+git pull origin main
+
+Now you should see a frontend/ folder.
+
+⸻
+
+2️⃣ Run Frontend
 
 cd frontend
-
-2️⃣ Install frontend dependencies
-
 npm install
-
-3️⃣ Run frontend dev server
-
 npm run dev
 
-Frontend runs at:
+Open:
+
 http://localhost:5173
+
+
+⸻
+
+🔁 Team Workflow (Important)
+
+When Starting New Task
+
+1️⃣ Always start from main:
+
+git checkout main
+git pull origin main
+
+2️⃣ Create a new feature branch:
+
+git checkout -b feature/your-task-name
+
+3️⃣ Work and commit:
+
+git add .
+git commit -m "Clear description"
+
+4️⃣ Push branch:
+
+git push -u origin feature/your-task-name
+
+5️⃣ Open Pull Request into main
+
+⸻
+
+After Pull Request is Merged
+
+Everyone must run:
+
+git checkout main
+git pull origin main
+
+Then delete local branch:
+
+git branch -d feature/your-task-name
+
+
+⸻
+
+⚠️ Important Rules
+	•	Never work directly on main
+	•	Always create feature branches
+	•	Always pull before starting new work
+	•	Run npm install only if package.json changed
+	•	Run pip install -r requirements.txt only if requirements.txt changed
 
