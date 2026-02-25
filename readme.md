@@ -48,13 +48,17 @@ cd <project_directory>
 
 💻 Frontend Setup (React + Vite)
 
+
 1️⃣ Go to frontend folder
+
 cd frontend
 
 2️⃣ Install frontend dependencies
+
 npm install
 
 3️⃣ Run frontend dev server
+
 npm run dev
 
 Frontend runs at:
