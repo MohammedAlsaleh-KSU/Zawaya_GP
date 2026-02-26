@@ -1,13 +1,6 @@
-import { useTranslation } from "react-i18next";
-
 function Login() {
-  const { t } = useTranslation();
-
-  return (
-    <div>
-      <h1>{t("login_title")}</h1>
-    </div>
-  );
+  // Placeholder login page (real form comes later)
+  return <h1>Login</h1>;
 }
 
 export default Login;

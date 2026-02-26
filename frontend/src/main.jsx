@@ -3,15 +3,14 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
-import "./i18n/i18n";
-import { LanguageProvider } from "./context/LanguageContext";
 
+// Find the <div id="root"></div> in index.html
+// and mount the entire React app inside it.
 createRoot(document.getElementById("root")).render(
   <StrictMode>
+    {/* Enables routing across the whole app */}
     <BrowserRouter>
-      <LanguageProvider>
-        <App />
-      </LanguageProvider>
+      <App />
     </BrowserRouter>
   </StrictMode>,
 );
