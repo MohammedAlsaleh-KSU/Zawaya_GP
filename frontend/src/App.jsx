@@ -6,7 +6,10 @@ import Login from "./pages/Login";
 function App() {
   return (
     <div>
+      {/* Navbar stays visible on all pages */}
       <Navbar />
+
+      {/* Routes decide which page component renders based on URL */}
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
