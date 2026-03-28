@@ -1,5 +1,6 @@
+from django.db import transaction
 from rest_framework import serializers
-from .models import User
+from .models import User, Designer, Vendor
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -42,3 +43,71 @@ class RegisterSerializer(serializers.ModelSerializer):
             is_vendor=validated_data.get('is_vendor', False),
         )
         return user
+
+
+class ProfileSerializer(serializers.ModelSerializer):
+    experience = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    company_name = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'email',
+            'is_customer', 'is_designer', 'is_vendor',
+            'experience', 'company_name',
+        ]
+        read_only_fields = ['id', 'is_customer', 'is_designer', 'is_vendor']
+
+    def validate(self, attrs):
+        user = getattr(self, 'instance', None)
+        if user is None:
+            return attrs
+        if 'experience' in attrs and not user.is_designer:
+            raise serializers.ValidationError(
+                {'experience': 'Only designers can update experience.'}
+            )
+        if 'company_name' in attrs and not user.is_vendor:
+            raise serializers.ValidationError(
+                {'company_name': 'Only vendors can update company_name.'}
+            )
+        return attrs
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        data['experience'] = None
+        data['company_name'] = None
+
+        if instance.is_designer:
+            designer_profile = Designer.objects.filter(user=instance).first()
+            if designer_profile:
+                data['experience'] = designer_profile.experience
+
+        if instance.is_vendor:
+            vendor_profile = Vendor.objects.filter(user=instance).first()
+            if vendor_profile:
+                data['company_name'] = vendor_profile.company_name
+
+        return data
+
+    def update(self, instance, validated_data):
+        experience = validated_data.pop('experience', None)
+        company_name = validated_data.pop('company_name', None)
+
+        with transaction.atomic():
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
+
+            if experience is not None:
+                Designer.objects.update_or_create(
+                    user=instance,
+                    defaults={'experience': experience},
+                )
+
+            if company_name is not None:
+                Vendor.objects.update_or_create(
+                    user=instance,
+                    defaults={'company_name': company_name},
+                )
+
+        return instance
