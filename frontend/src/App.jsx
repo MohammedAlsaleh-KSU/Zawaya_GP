@@ -1,6 +1,12 @@
-import { Routes, Route } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Layout from "./components/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
+import RoleRoute from "./components/RoleRoute";
+import NotificationCenter from "./components/NotificationCenter";
+import { AuthProvider } from "./context/AuthContext";
+import { NotificationProvider } from "./context/NotificationContext";
+import { ROLES } from "./utils/roles";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -15,37 +21,49 @@ import FurnitureSuggestions from "./pages/FurnitureSuggestions";
 
 function App() {
   return (
-    <Layout>
-      <Navbar />
+    <NotificationProvider>
+      <AuthProvider>
+        <Layout>
+          <Navbar />
+          <NotificationCenter />
 
-      <div className="max-w-6xl mx-auto px-6 py-10">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/profile" element={<Profile />} />
+          <div className="max-w-6xl mx-auto px-6 py-10">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/signup" element={<Signup />} />
 
-          <Route
-            path="/make-my-design/request"
-            element={<MakeMyDesignRequest />}
-          />
-          <Route
-            path="/make-my-design/customer"
-            element={<CustomerDashboard />}
-          />
-          <Route
-            path="/make-my-design/designer"
-            element={<DesignerDashboard />}
-          />
+              <Route element={<ProtectedRoute />}>
+                <Route path="/profile" element={<Profile />} />
+                <Route
+                  path="/make-my-design/request"
+                  element={<MakeMyDesignRequest />}
+                />
+                <Route path="/tile-matching" element={<TileMatching />} />
+                <Route
+                  path="/furniture-suggestions"
+                  element={<FurnitureSuggestions />}
+                />
 
-          <Route path="/tile-matching" element={<TileMatching />} />
-          <Route
-            path="/furniture-suggestions"
-            element={<FurnitureSuggestions />}
-          />
-        </Routes>
-      </div>
-    </Layout>
+                <Route element={<RoleRoute allow={[ROLES.CUSTOMER]} />}>
+                  <Route
+                    path="/make-my-design/customer"
+                    element={<CustomerDashboard />}
+                  />
+                </Route>
+
+                <Route element={<RoleRoute allow={[ROLES.DESIGNER]} />}>
+                  <Route
+                    path="/make-my-design/designer"
+                    element={<DesignerDashboard />}
+                  />
+                </Route>
+              </Route>
+            </Routes>
+          </div>
+        </Layout>
+      </AuthProvider>
+    </NotificationProvider>
   );
 }
 
