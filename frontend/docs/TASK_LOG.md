@@ -1,0 +1,159 @@
+# TASK LOG — ZAWAYA
+
+# ===== INSTRUCTIONS FOR CURSOR =====
+
+# - You are allowed to ADD new task entries only
+
+# - DO NOT modify previous tasks unless explicitly told
+
+# - Each new entry MUST follow the exact structure below
+
+# - Task number MUST match BACKLOG.md
+
+# - Keep descriptions SHORT and direct
+
+# - DO NOT write paragraphs
+
+# - DO NOT change formatting
+
+# ===== ENTRY FORMAT =====
+
+# Task Number - Task Name
+
+# Status: DONE
+
+# What was done:
+
+# - point
+
+# - point
+
+# Files:
+
+# - file path
+
+---
+
+## Phase 1 — Foundation
+
+1 - Task: Research frontend framework
+Status: DONE
+What was done: - Selected React as frontend framework - Justified based on scalability and simplicity
+Files: - N/A
+
+2 - Task: Research frontend dependencies
+Status: DONE
+What was done: - Selected Axios for API communication - Selected React Router for navigation - Selected Context API for state management
+Files: - N/A
+
+3 - Task: Frontend Setup (React + Vite)
+Status: DONE
+What was done: - Installed Node.js and npm - Created React project using Vite - Ran development server successfully
+Files: - frontend/
+
+4 - Task: UI Shell (Navbar + base layout)
+Status: DONE
+What was done: - Created Navbar component - Added base layout structure
+Files: - src/components/Navbar.jsx
+
+5 - Task: Remove i18n / language toggle (English-only decision)
+Status: DONE
+What was done: - Removed i18n libraries - Removed language toggle logic - Replaced translations with plain text
+Files: - src/
+
+6 - Task: Finalize routing structure (all pages as routes, placeholders ok)
+Status: DONE
+What was done: - Created placeholder pages - Registered all routes in App.jsx
+Files: - src/pages/ - src/App.jsx
+
+7 - Task: Establish Global Styling System (Tailwind Integration)
+Status: DONE
+What was done: - Installed Tailwind CSS - Configured Tailwind with Vite - Applied global styling
+Files: - tailwind.config.js - src/index.css
+
+8 - Task: Create reusable UI components (Button/Input/Card simple set)
+Status: DONE
+What was done: - Created Button component - Created Input component - Created Card component
+Files: - src/components/
+
+---
+
+## Phase 2 — API Communication Layer
+
+9 - Task: Axios setup (single axios instance + base URL)
+Status: DONE
+What was done: - Created axios instance - Configured base URL using environment variables
+Files: - src/api/axios.js
+
+10 - Task: API service functions (auth, profile, requests, offers, AI endpoints)
+Status: DONE
+What was done: - Created auth service - Created profile service - Created requests service - Created offers service - Created AI service
+Files: - src/api/
+
+11 - Task: Frontend environment config (.env for API URL dev/prod)
+Status: DONE
+What was done: - Created .env file - Added VITE_API_URL - Connected axios to env config
+Files: - .env
+
+---
+
+## Phase 3 — Authentication + User Session
+
+12 - Task: Build Login UI with input fields, form layout, and error display placeholders
+Status: DONE
+What was done: - Card layout with username/password validation - POST /auth/login/ then GET /auth/me/ for role and context - Loading and API error handling - Redirect by role or intended route after login - Logout if /me/ fails after token issued
+Files: - src/pages/Login.jsx - src/api/auth.js
+
+13 - Task: Build Signup UI with role selection (Customer / Designer) and form structure
+Status: DONE
+What was done: - Full signup form with Customer or Designer role flags matching RegisterSerializer - Validation and POST /auth/register/ - Success uses username in response (serializer omits id) then toast and redirect to login
+Files: - src/pages/Signup.jsx
+
+14 - Task: Implement Auth Context to manage user state and authentication data
+Status: DONE
+What was done: - AuthContext with token and user from UserSerializer/me shape - isAuthenticated from token - login stores JWT then caller or hydrate loads /auth/me/ - On mount with token fetch /me/ and clear session if invalid - normalizeUser derives role from is_customer/is_designer/is_vendor
+Files: - src/context/AuthContext.jsx - src/utils/roles.js - src/api/auth.js
+
+15 - Task: Implement session persistence using localStorage for token and user data
+Status: DONE
+What was done: - Session helpers for token and optional user JSON - Store updates after login/me/profile - Token-only sessions supported - Hydrate user from /me/ when token present on app load
+Files: - src/utils/session.js - src/context/AuthContext.jsx
+
+16 - Task: Implement logout functionality (clear session, update state, redirect user)
+Status: DONE
+What was done: - Implemented logout action in auth context - Cleared local storage and axios auth header - Added navbar logout control - Redirected user to login after logout
+Files: - src/context/AuthContext.jsx - src/components/Navbar.jsx
+
+17 - Task: Implement protected routes to restrict access for unauthenticated users
+Status: DONE
+What was done: - Added protected route wrapper component - Restricted private pages behind auth check - Redirected unauthenticated users to login - Preserved intended destination through route state
+Files: - src/components/ProtectedRoute.jsx - src/App.jsx
+
+18 - Task: Implement role-based routing and conditional Navbar rendering based on user role
+Status: DONE
+What was done: - Added role route wrapper for role-gated screens - Restricted customer and designer dashboards by role - Updated navbar to render links by auth state and role - Kept public links for unauthenticated users
+Files: - src/components/RoleRoute.jsx - src/components/Navbar.jsx - src/App.jsx
+
+19 - Task: Build Profile page UI and allow user data display and editing
+Status: DONE
+What was done: - GET/PUT /auth/profile/ aligned with ProfileSerializer - Fields username email role read-only flags designer experience and vendor company_name - Load once on mount validation and save with context sync
+Files: - src/pages/Profile.jsx - src/api/profile.js
+
+20 - Task: Implement global notification system for success and error messages
+Status: DONE
+What was done: - Created notification context for success/error/info messages - Added notification center UI with dismiss action - Added auto-hide behavior for toasts - Wired notifications into auth and profile flows
+Files: - src/context/NotificationContext.jsx - src/components/NotificationCenter.jsx - src/App.jsx
+
+21 - Task: Implement consistent form validation logic across all authentication forms
+Status: DONE
+What was done: - Shared helpers for login username/password signup and profile username/email - Consistent field errors and submit blocking
+Files: - src/utils/validation.js - src/pages/Login.jsx - src/pages/Signup.jsx - src/pages/Profile.jsx
+
+---
+
+## Supplemental (no separate backlog row)
+
+Integration — Django auth and profile verified locally
+Status: DONE
+What was done: - End-to-end signup login profile and refresh tested against MySQL and runserver - Customer and designer dashboard routes show Phase 4 placeholder copy until marketplace UI ships
+Files: - src/pages/CustomerDashboard.jsx - src/pages/DesignerDashboard.jsx
