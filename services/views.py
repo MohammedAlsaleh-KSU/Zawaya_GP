@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.conf import settings as django_settings
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from .models import DesignRequest, Proposal
@@ -7,6 +8,219 @@ from .permissions import IsCustomer, IsDesigner
 from users.models import Customer, Designer
 from rest_framework.response import Response
 from rest_framework.views import APIView
+import random
+import base64
+import uuid
+import os
+from django.core.files.base import ContentFile
+from django.http import JsonResponse
+from rest_framework.decorators import api_view
+from .models import FurnitureItem
+from google import genai
+from google.genai import types
+from PIL import Image
+import io
+
+class GenerateRoomBundleView(APIView):
+    """
+    API View to generate an AI prompt and intelligently select matching furniture bundles.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, *args, **kwargs):
+        theme = request.query_params.get('theme', 'Modern')
+        room_type = request.query_params.get('room_type', 'Living Room')
+        max_price = request.query_params.get('max_price', None)
+
+        available_items = FurnitureItem.objects.filter(
+            themes__name=theme,
+            room_types__name=room_type
+        )
+        if max_price:
+            available_items = available_items.filter(price__lte=float(max_price))
+
+        bundle = []
+
+        if room_type == 'Living Room':
+            # --- THE ANCHOR (Sofa/Armchair) ---
+            sofas = list(available_items.filter(category='Sofas & armchairs'))
+            anchor_item = None
+            if sofas:
+                anchor_item = random.choice(sofas)
+                bundle.append(anchor_item)
+
+            # Extract the Series Name (e.g., "KIVIK 3-seat sofa" -> "KIVIK")
+            anchor_series = anchor_item.name.split()[0].upper() if anchor_item else ""
+
+            # --- THE STORAGE (TV Stands/Cabinets) ---
+            storage_qs = available_items.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            if storage_qs.exists():
+                # Try to find a piece of storage from the exact same IKEA series
+                matching_storage = [s for s in storage_qs if anchor_series in s.name.upper()]
+                
+                if matching_storage and anchor_series:
+                    bundle.append(random.choice(matching_storage))
+                else:
+                    # Fallback to a random item within the correct theme if no series match exists
+                    bundle.append(random.choice(list(storage_qs)))
+
+            # --- THE TABLE (Coffee Tables/Desks) ---
+            tables_qs = available_items.filter(category__in=['Tables & desks', 'Chairs'])
+            if tables_qs.exists():
+                matching_tables = [t for t in tables_qs if anchor_series in t.name.upper()]
+                
+                if matching_tables and anchor_series:
+                    bundle.append(random.choice(matching_tables))
+                else:
+                    bundle.append(random.choice(list(tables_qs)))
+
+        furniture_names = ", ".join([item.name for item in bundle])
+        ai_prompt = (
+            f"You are an interior design renderer. Transform this empty room into a {theme} styled {room_type.lower()}. "
+            f"Place ONLY these exact IKEA furniture pieces: {furniture_names}. "
+            f"Do NOT add any other furniture, decorations, plants, rugs, curtains, artwork, or objects not listed. "
+            f"Keep the room's original walls, floor, ceiling, windows, and lighting exactly as they are. "
+            f"The result must look like a real photograph, not an illustration."
+        )
+
+        # 4. Return the data using DRF's native Response object
+        response_data = {
+            "theme": theme,
+            "room_type": room_type,
+            "ai_ready_prompt": ai_prompt,
+            "selected_items": [
+                {
+                    "id": item.id,
+                    "name": item.name,
+                    "category": item.category,
+                    "price": float(item.price) if item.price is not None else None,
+                    "image_url": request.build_absolute_uri(item.image.url) if item.image else None,
+                }
+                for item in bundle
+            ]
+        }
+
+        return Response(response_data, status=status.HTTP_200_OK)
+class GenerateRoomImageView(APIView):
+    """
+    Accepts an empty room image + theme/room_type, calls Gemini to stage it,
+    saves the result, and returns the generated image URL + furniture bundle.
+    """
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request, *args, **kwargs):
+        room_image = request.FILES.get('image')
+        theme = request.data.get('theme', 'Modern')
+        room_type = request.data.get('room_type', 'Living Room')
+        max_price = request.data.get('max_price', None)
+
+        if not room_image:
+            return Response({'error': 'No image provided.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        available_items = FurnitureItem.objects.filter(
+            themes__name=theme,
+            room_types__name=room_type
+        )
+        if max_price:
+            available_items = available_items.filter(price__lte=float(max_price))
+        bundle = []
+        if room_type == 'Living Room':
+            sofas = list(available_items.filter(category='Sofas & armchairs'))
+            anchor_item = None
+            if sofas:
+                anchor_item = random.choice(sofas)
+                bundle.append(anchor_item)
+            anchor_series = anchor_item.name.split()[0].upper() if anchor_item else ""
+
+            storage_qs = available_items.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            if storage_qs.exists():
+                matching = [s for s in storage_qs if anchor_series in s.name.upper()]
+                bundle.append(random.choice(matching if matching and anchor_series else list(storage_qs)))
+
+            tables_qs = available_items.filter(category__in=['Tables & desks', 'Chairs'])
+            if tables_qs.exists():
+                matching = [t for t in tables_qs if anchor_series in t.name.upper()]
+                bundle.append(random.choice(matching if matching and anchor_series else list(tables_qs)))
+
+        furniture_names = ", ".join([item.name for item in bundle])
+
+        # Build contents list: prompt + room photo + each product image with label
+        contents = []
+
+        intro = (
+            f"You are a photorealistic interior design renderer.\n"
+            f"The first image below is an empty {room_type.lower()}. "
+            f"The following {len(bundle)} images are the EXACT IKEA furniture products you must place into that room.\n\n"
+            f"RULES — follow strictly:\n"
+            f"1. Place ONLY the furniture shown in the product images below. Do not invent or substitute any item.\n"
+            f"2. Match the {theme} style. Do NOT add rugs, curtains, plants, artwork, lamps, or any object not shown.\n"
+            f"3. Keep the room's original walls, floor, ceiling, windows, and natural lighting exactly as they are.\n"
+            f"4. The output must look like a real interior design photograph, not a render or illustration.\n\n"
+            f"Furniture to place:\n"
+        )
+        for i, item in enumerate(bundle, 1):
+            intro += f"  {i}. {item.name} ({item.category})\n"
+
+        contents.append(intro)
+        contents.append(Image.open(room_image))  # room photo
+
+        for item in bundle:
+            if item.image:
+                try:
+                    contents.append(f"Product image — {item.name}:")
+                    contents.append(Image.open(item.image.path))
+                except Exception:
+                    pass
+
+        # --- Call Gemini ---
+        try:
+            client = genai.Client(api_key=django_settings.GEMINI_API_KEY)
+
+            response = client.models.generate_content(
+                model='gemini-2.5-flash-image',
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    response_modalities=['TEXT', 'IMAGE']
+                )
+            )
+
+            # Extract generated image from response
+            generated_image_url = None
+            for part in response.candidates[0].content.parts:
+                if part.inline_data is not None:
+                    image_data = part.inline_data.data  # already bytes in new SDK
+                    file_name = f"generated/{uuid.uuid4().hex}.jpg"
+                    full_path = os.path.join(django_settings.MEDIA_ROOT, file_name)
+                    os.makedirs(os.path.dirname(full_path), exist_ok=True)
+                    with open(full_path, 'wb') as f:
+                        f.write(image_data)
+                    generated_image_url = request.build_absolute_uri(
+                        django_settings.MEDIA_URL + file_name
+                    )
+                    break
+
+            if not generated_image_url:
+                return Response({'error': 'Gemini did not return an image.'}, status=status.HTTP_502_BAD_GATEWAY)
+
+        except Exception as e:
+            return Response({'error': f'AI generation failed: {str(e)}'}, status=status.HTTP_502_BAD_GATEWAY)
+
+        return Response({
+            'theme': theme,
+            'room_type': room_type,
+            'generated_image_url': generated_image_url,
+            'furniture_placed': furniture_names,
+            'selected_items': [
+                {
+                    'id': item.item_id,
+                    'name': item.name,
+                    'category': item.category,
+                    'price': float(item.price) if item.price is not None else None,
+                    'image_url': request.build_absolute_uri(item.image.url) if item.image else None,
+                }
+                for item in bundle
+            ]
+        }, status=status.HTTP_200_OK)
 
 
 class CreateDesignRequestView(generics.CreateAPIView):

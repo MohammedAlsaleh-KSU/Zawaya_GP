@@ -1,10 +1,13 @@
 from django.urls import path
+from rest_framework import views
 from .views import (
     CreateDesignRequestView,
     OpenRequestsListView,
     MyRequestsListView,
     SubmitOfferView,
     AcceptOfferView,
+    GenerateRoomBundleView,
+    GenerateRoomImageView,
 )
 
 urlpatterns = [
@@ -13,4 +16,6 @@ urlpatterns = [
     path('requests/mine/', MyRequestsListView.as_view(), name='list-my-requests'),
     path('offer/submit/', SubmitOfferView.as_view(), name='submit-offer'),
     path('offer/<int:proposal_id>/accept/', AcceptOfferView.as_view(), name='accept-offer'),
+    path('ai-furniture/bundle/', GenerateRoomBundleView.as_view(), name='generate_bundle'),
+    path('ai-furniture/generate/', GenerateRoomImageView.as_view(), name='generate_image'),
 ]

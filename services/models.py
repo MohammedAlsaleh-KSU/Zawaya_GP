@@ -56,3 +56,27 @@ class AIFurnitureSuggestionRequest(models.Model):
 class FurnitureSuggestionResult(models.Model):
     suggestion_request = models.ForeignKey(AIFurnitureSuggestionRequest, on_delete=models.CASCADE, related_name='results')
     product = models.ForeignKey(Product, on_delete=models.CASCADE)
+    # --- IKEA Catalog for AI Staging ---
+
+class Theme(models.Model):
+    name = models.CharField(max_length=50, unique=True) # e.g., "Classic", "Modern"
+
+    def __str__(self):
+        return self.name
+
+class RoomType(models.Model):
+    name = models.CharField(max_length=50, unique=True) # e.g., "Living Room"
+
+    def __str__(self):
+        return self.name
+
+class FurnitureItem(models.Model):
+    name = models.CharField(max_length=255)
+    category = models.CharField(max_length=100)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    image = models.ImageField(upload_to='furniture/')
+    themes = models.ManyToManyField(Theme, blank=True)
+    room_types = models.ManyToManyField(RoomType, blank=True)
+
+    def __str__(self):
+        return self.name
