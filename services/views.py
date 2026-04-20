@@ -12,6 +12,7 @@ import random
 import base64
 import uuid
 import os
+import time
 from django.core.files.base import ContentFile
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
@@ -144,51 +145,114 @@ class GenerateRoomImageView(APIView):
 
         furniture_names = ", ".join([item.name for item in bundle])
 
-        # Build contents list: prompt + room photo + each product image with label
-        contents = []
-
-        intro = (
-            f"You are a photorealistic interior design renderer.\n"
-            f"The first image below is an empty {room_type.lower()}. "
-            f"The following {len(bundle)} images are the EXACT IKEA furniture products you must place into that room.\n\n"
-            f"RULES — follow strictly:\n"
-            f"1. Place ONLY the furniture shown in the product images below. Do not invent or substitute any item.\n"
-            f"2. Match the {theme} style. Do NOT add rugs, curtains, plants, artwork, lamps, or any object not shown.\n"
-            f"3. Keep the room's original walls, floor, ceiling, windows, and natural lighting exactly as they are.\n"
-            f"4. The output must look like a real interior design photograph, not a render or illustration.\n\n"
-            f"Furniture to place:\n"
-        )
-        for i, item in enumerate(bundle, 1):
-            intro += f"  {i}. {item.name} ({item.category})\n"
-
-        contents.append(intro)
-        contents.append(Image.open(room_image))  # room photo
-
-        for item in bundle:
-            if item.image:
-                try:
-                    contents.append(f"Product image — {item.name}:")
-                    contents.append(Image.open(item.image.path))
-                except Exception:
-                    pass
+        # Read room image bytes once — reused in both Gemini calls
+        room_image.seek(0)
+        room_bytes = room_image.read()
+        room_pil   = Image.open(io.BytesIO(room_bytes)).convert('RGB')
 
         # --- Call Gemini ---
         try:
             client = genai.Client(api_key=django_settings.GEMINI_API_KEY)
 
-            response = client.models.generate_content(
-                model='gemini-2.5-flash-image',
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    response_modalities=['TEXT', 'IMAGE']
-                )
+            # ── STEP 1: Ask Gemini to describe the room in precise visual detail ──
+            # We use the fast text model (no image output needed here).
+            # This description becomes a hard anchor for step 2 so the generative
+            # model knows exactly what architectural elements must be preserved.
+            desc_resp = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=[
+                    types.Part.from_bytes(data=room_bytes, mime_type='image/jpeg'),
+                    (
+                        "Describe this empty room in precise visual detail for a 3D artist who must "
+                        "recreate it exactly. Cover: wall materials/colors/textures, floor type/color/grain, "
+                        "ceiling height/finish/lighting fixtures, window size/position/frame style, "
+                        "exact camera angle and height, perspective distortion, and ambient light direction. "
+                        "Be as specific as possible. Output only the description, no commentary."
+                    )
+                ]
             )
+            room_description = desc_resp.text.strip()
+
+            # ── STEP 2: Generate staged room using description + room image + products ──
+            contents = []
+
+            intro = (
+                f"TASK: Add furniture to an existing room photo. Do NOT redesign the room.\n\n"
+
+                f"EXACT ROOM DESCRIPTION (reproduce every detail below faithfully):\n"
+                f"{room_description}\n\n"
+
+                f"The first image below is that exact room — use it as your pixel-level reference.\n"
+                f"Preserve every element described above IDENTICALLY:\n"
+                f"  - Same camera position, height, angle, and lens perspective\n"
+                f"  - Same wall texture, color, and material\n"
+                f"  - Same floor color, grain direction, and surface sheen\n"
+                f"  - Same ceiling, lighting fixtures, windows, and all architectural details\n\n"
+
+                f"The following {len(bundle)} images are the ONLY furniture items to add:\n"
+            )
+            for i, item in enumerate(bundle, 1):
+                intro += f"  {i}. {item.name} ({item.category})\n"
+
+            intro += (
+                f"\nPLACEMENT RULES:\n"
+                f"  - Place all {len(bundle)} items naturally in the room, scaled correctly\n"
+                f"  - Match shadows and reflections to the room's existing lighting direction\n"
+                f"  - Do NOT add anything else: no rugs, plants, art, lamps, cushions, curtains\n"
+                f"  - Do NOT change walls, floor, ceiling, windows, or camera angle\n"
+                f"  - Output must look like a professional real-estate staging photograph\n"
+            )
+
+            contents.append(intro)
+            contents.append(room_pil)
+
+            for item in bundle:
+                if item.image:
+                    try:
+                        contents.append(f"Furniture item — {item.name} ({item.category}):")
+                        contents.append(Image.open(item.image.path))
+                    except Exception:
+                        pass
+
+            # Model priority list — best room preservation first.
+            # Falls back automatically on 503 (overloaded).
+            IMAGE_MODELS = [
+                'gemini-3.1-flash-image-preview',
+                'gemini-3-pro-image-preview',
+                'nano-banana-pro-preview',
+                'gemini-2.5-flash-image',        # last resort
+            ]
+
+            response = None
+            last_error = None
+            for model_name in IMAGE_MODELS:
+                for attempt in range(2):  # 2 retries per model
+                    try:
+                        response = client.models.generate_content(
+                            model=model_name,
+                            contents=contents,
+                            config=types.GenerateContentConfig(
+                                response_modalities=['TEXT', 'IMAGE']
+                            )
+                        )
+                        break
+                    except Exception as e:
+                        last_error = e
+                        if '503' in str(e) or 'UNAVAILABLE' in str(e):
+                            time.sleep(3 * (attempt + 1))
+                            continue
+                        raise  # non-503 fails immediately
+                if response is not None:
+                    break  # got a response, stop trying models
+
+            if response is None:
+                raise last_error
 
             # Extract generated image from response
             generated_image_url = None
             for part in response.candidates[0].content.parts:
                 if part.inline_data is not None:
-                    image_data = part.inline_data.data  # already bytes in new SDK
+                    image_data = part.inline_data.data
                     file_name = f"generated/{uuid.uuid4().hex}.jpg"
                     full_path = os.path.join(django_settings.MEDIA_ROOT, file_name)
                     os.makedirs(os.path.dirname(full_path), exist_ok=True)
@@ -212,7 +276,7 @@ class GenerateRoomImageView(APIView):
             'furniture_placed': furniture_names,
             'selected_items': [
                 {
-                    'id': item.item_id,
+                    'id': item.id,
                     'name': item.name,
                     'category': item.category,
                     'price': float(item.price) if item.price is not None else None,

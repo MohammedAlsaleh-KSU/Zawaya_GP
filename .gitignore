@@ -21,3 +21,9 @@ db.sqlite3
 # OS files
 .DS_Store
 Thumbs.db
+
+# User-generated media (furniture images, AI-generated rooms)
+media/
+
+# Test files
+test_room*.jpg
