@@ -29,65 +29,64 @@ class GenerateRoomBundleView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, *args, **kwargs):
-        theme = request.query_params.get('theme', 'Modern')
+        theme     = request.query_params.get('theme', 'Modern')
         room_type = request.query_params.get('room_type', 'Living Room')
-        max_price = request.query_params.get('max_price', None)
+        budget    = request.query_params.get('budget', None)  # total SAR budget
 
-        available_items = FurnitureItem.objects.filter(
+        # Budget split for a 3-piece living room bundle:
+        #   Sofa    → up to 60% of total budget
+        #   Cabinet → up to 25%
+        #   Table   → up to 20%
+        sofa_limit    = float(budget) * 0.60 if budget else None
+        cabinet_limit = float(budget) * 0.25 if budget else None
+        table_limit   = float(budget) * 0.20 if budget else None
+
+        base_qs = FurnitureItem.objects.filter(
             themes__name=theme,
             room_types__name=room_type
         )
-        if max_price:
-            available_items = available_items.filter(price__lte=float(max_price))
 
         bundle = []
 
         if room_type == 'Living Room':
-            # --- THE ANCHOR (Sofa/Armchair) ---
-            sofas = list(available_items.filter(category='Sofas & armchairs'))
-            anchor_item = None
-            if sofas:
-                anchor_item = random.choice(sofas)
+            # --- SOFA (anchor) ---
+            sofas = base_qs.filter(category='Sofas & armchairs')
+            if sofa_limit:
+                sofas = sofas.filter(price__lte=sofa_limit)
+            sofas = list(sofas)
+            anchor_item = random.choice(sofas) if sofas else None
+            if anchor_item:
                 bundle.append(anchor_item)
 
-            # Extract the Series Name (e.g., "KIVIK 3-seat sofa" -> "KIVIK")
-            anchor_series = anchor_item.name.split()[0].upper() if anchor_item else ""
-
-            # --- THE STORAGE (TV Stands/Cabinets) ---
-            storage_qs = available_items.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            # --- CABINET / STORAGE ---
+            storage_qs = base_qs.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            if cabinet_limit:
+                storage_qs = storage_qs.filter(price__lte=cabinet_limit)
             if storage_qs.exists():
-                # Try to find a piece of storage from the exact same IKEA series
-                matching_storage = [s for s in storage_qs if anchor_series in s.name.upper()]
-                
-                if matching_storage and anchor_series:
-                    bundle.append(random.choice(matching_storage))
-                else:
-                    # Fallback to a random item within the correct theme if no series match exists
-                    bundle.append(random.choice(list(storage_qs)))
+                bundle.append(random.choice(list(storage_qs)))
 
-            # --- THE TABLE (Coffee Tables/Desks) ---
-            tables_qs = available_items.filter(category__in=['Tables & desks', 'Chairs'])
+            # --- TABLE / CHAIR ---
+            tables_qs = base_qs.filter(category__in=['Tables & desks', 'Chairs'])
+            if table_limit:
+                tables_qs = tables_qs.filter(price__lte=table_limit)
             if tables_qs.exists():
-                matching_tables = [t for t in tables_qs if anchor_series in t.name.upper()]
-                
-                if matching_tables and anchor_series:
-                    bundle.append(random.choice(matching_tables))
-                else:
-                    bundle.append(random.choice(list(tables_qs)))
+                bundle.append(random.choice(list(tables_qs)))
 
+        total_price = sum(float(i.price) for i in bundle if i.price)
         furniture_names = ", ".join([item.name for item in bundle])
         ai_prompt = (
             f"You are an interior design renderer. Transform this empty room into a {theme} styled {room_type.lower()}. "
-            f"Place ONLY these exact IKEA furniture pieces: {furniture_names}. "
+            f"Place ONLY these exact furniture pieces: {furniture_names}. "
             f"Do NOT add any other furniture, decorations, plants, rugs, curtains, artwork, or objects not listed. "
             f"Keep the room's original walls, floor, ceiling, windows, and lighting exactly as they are. "
             f"The result must look like a real photograph, not an illustration."
         )
 
-        # 4. Return the data using DRF's native Response object
         response_data = {
             "theme": theme,
             "room_type": room_type,
+            "budget": float(budget) if budget else None,
+            "total_price": round(total_price, 2),
             "ai_ready_prompt": ai_prompt,
             "selected_items": [
                 {
@@ -111,37 +110,42 @@ class GenerateRoomImageView(APIView):
 
     def post(self, request, *args, **kwargs):
         room_image = request.FILES.get('image')
-        theme = request.data.get('theme', 'Modern')
+        theme     = request.data.get('theme', 'Modern')
         room_type = request.data.get('room_type', 'Living Room')
-        max_price = request.data.get('max_price', None)
+        budget    = request.data.get('budget', None)  # total SAR budget
 
         if not room_image:
             return Response({'error': 'No image provided.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        available_items = FurnitureItem.objects.filter(
+        sofa_limit    = float(budget) * 0.60 if budget else None
+        cabinet_limit = float(budget) * 0.25 if budget else None
+        table_limit   = float(budget) * 0.20 if budget else None
+
+        base_qs = FurnitureItem.objects.filter(
             themes__name=theme,
             room_types__name=room_type
         )
-        if max_price:
-            available_items = available_items.filter(price__lte=float(max_price))
         bundle = []
         if room_type == 'Living Room':
-            sofas = list(available_items.filter(category='Sofas & armchairs'))
-            anchor_item = None
-            if sofas:
-                anchor_item = random.choice(sofas)
+            sofas = base_qs.filter(category='Sofas & armchairs')
+            if sofa_limit:
+                sofas = sofas.filter(price__lte=sofa_limit)
+            sofas = list(sofas)
+            anchor_item = random.choice(sofas) if sofas else None
+            if anchor_item:
                 bundle.append(anchor_item)
-            anchor_series = anchor_item.name.split()[0].upper() if anchor_item else ""
 
-            storage_qs = available_items.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            storage_qs = base_qs.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
+            if cabinet_limit:
+                storage_qs = storage_qs.filter(price__lte=cabinet_limit)
             if storage_qs.exists():
-                matching = [s for s in storage_qs if anchor_series in s.name.upper()]
-                bundle.append(random.choice(matching if matching and anchor_series else list(storage_qs)))
+                bundle.append(random.choice(list(storage_qs)))
 
-            tables_qs = available_items.filter(category__in=['Tables & desks', 'Chairs'])
+            tables_qs = base_qs.filter(category__in=['Tables & desks', 'Chairs'])
+            if table_limit:
+                tables_qs = tables_qs.filter(price__lte=table_limit)
             if tables_qs.exists():
-                matching = [t for t in tables_qs if anchor_series in t.name.upper()]
-                bundle.append(random.choice(matching if matching and anchor_series else list(tables_qs)))
+                bundle.append(random.choice(list(tables_qs)))
 
         furniture_names = ", ".join([item.name for item in bundle])
 
@@ -269,9 +273,13 @@ class GenerateRoomImageView(APIView):
         except Exception as e:
             return Response({'error': f'AI generation failed: {str(e)}'}, status=status.HTTP_502_BAD_GATEWAY)
 
+        total_price = round(sum(float(i.price) for i in bundle if i.price), 2)
+
         return Response({
             'theme': theme,
             'room_type': room_type,
+            'budget': float(budget) if budget else None,
+            'total_price': total_price,
             'generated_image_url': generated_image_url,
             'furniture_placed': furniture_names,
             'selected_items': [
