@@ -8,6 +8,7 @@ from .views import (
     AcceptOfferView,
     GenerateRoomBundleView,
     GenerateRoomImageView,
+    TileMatchView,
 )
 
 urlpatterns = [
@@ -18,4 +19,5 @@ urlpatterns = [
     path('offer/<int:proposal_id>/accept/', AcceptOfferView.as_view(), name='accept-offer'),
     path('ai-furniture/bundle/', GenerateRoomBundleView.as_view(), name='generate_bundle'),
     path('ai-furniture/generate/', GenerateRoomImageView.as_view(), name='generate_image'),
+    path('tile-match/', TileMatchView.as_view(), name='tile_match'),
 ]

@@ -16,11 +16,121 @@ import time
 from django.core.files.base import ContentFile
 from django.http import JsonResponse
 from rest_framework.decorators import api_view
-from .models import FurnitureItem
+from .models import FurnitureItem, TileProduct
 from google import genai
 from google.genai import types
 from PIL import Image
 import io
+
+
+# ── Tile Matching ─────────────────────────────────────────────────────────────
+
+class TileMatchView(APIView):
+    """
+    POST /api/services/tile-match/
+
+    Upload a tile photo → get top 10 visually similar tiles from the catalog.
+
+    Form-data:
+      image  (file)  — tile photo, JPG or PNG, max 5MB
+
+    Response:
+      {
+        "results": [
+          {
+            "rank": 1,
+            "similarity": 94.2,
+            "tile": {
+              "id": 12,
+              "name": "White Marble Floor Tile",
+              "category": "Marble",
+              "color": "White",
+              "price": 220.0,
+              "supplier": "Sample Supplier",
+              "image_url": "http://..."
+            }
+          },
+          ...
+        ]
+      }
+    """
+    permission_classes = [permissions.AllowAny]
+
+    MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
+
+    def post(self, request, *args, **kwargs):
+        tile_image = request.FILES.get('image')
+
+        if not tile_image:
+            return Response(
+                {'error': 'No image provided. Send a tile photo as form-data field "image".'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate format — all common image types (FR-1.2)
+        allowed = [
+            'image/jpeg', 'image/jpg', 'image/png',
+            'image/webp', 'image/bmp', 'image/tiff', 'image/tif',
+            'image/heic', 'image/heif',
+        ]
+        if tile_image.content_type not in allowed:
+            return Response(
+                {'error': 'Invalid format. Accepted formats: JPG, PNG, WebP, BMP, TIFF, HEIC.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Validate size (≤ 5 MB per FR-1.2)
+        if tile_image.size > self.MAX_FILE_SIZE:
+            return Response(
+                {'error': f'Image too large ({tile_image.size // (1024*1024)}MB). Maximum is 5MB.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        tile_image.seek(0)
+        image_bytes = tile_image.read()
+
+        try:
+            from services.tile_engine import search
+            # Fetch extra candidates so deduplication still yields 10 unique types
+            matches = search(image_bytes, k=60)
+        except RuntimeError as e:
+            return Response({'error': str(e)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except Exception as e:
+            return Response({'error': f'Tile matching failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        if not matches:
+            return Response({'error': 'No tiles in catalog. Please check back later.'}, status=status.HTTP_404_NOT_FOUND)
+
+        # Deduplicate — keep only the best match per unique tile name
+        seen_names = set()
+        unique_matches = []
+        for match in matches:
+            name = match['tile'].name
+            if name not in seen_names:
+                seen_names.add(name)
+                unique_matches.append(match)
+            if len(unique_matches) == 10:
+                break
+
+        results = []
+        for rank, match in enumerate(unique_matches, start=1):
+            tile = match['tile']
+            results.append({
+                'rank':       rank,
+                'similarity': match['similarity'],
+                'tile': {
+                    'id':        tile.id,
+                    'name':      tile.name,
+                    'category':  tile.category,
+                    'color':     tile.color,
+                    'price':     float(tile.price) if tile.price else None,
+                    'supplier':  tile.supplier,
+                    'image_url': request.build_absolute_uri(tile.image.url) if tile.image else None,
+                }
+            })
+
+        return Response({'results': results}, status=status.HTTP_200_OK)
+
 
 class GenerateRoomBundleView(APIView):
     """

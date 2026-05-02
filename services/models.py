@@ -80,3 +80,24 @@ class FurnitureItem(models.Model):
 
     def __str__(self):
         return self.name
+
+# --- AI Feature: Tile Matching Catalog ---
+
+class TileProduct(models.Model):
+    """
+    One tile in the catalog.
+    DINOv2 produces a 768-dim float32 embedding per image.
+    We store it as binary so we can rebuild the FAISS index
+    at startup without re-running the model every time.
+    """
+    name       = models.CharField(max_length=255)
+    supplier   = models.CharField(max_length=255, blank=True, default='')
+    category   = models.CharField(max_length=100, blank=True, default='')
+    color      = models.CharField(max_length=100, blank=True, default='')
+    price      = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    image      = models.ImageField(upload_to='tiles/')
+    embedding  = models.BinaryField(null=True, blank=True)  # 768-dim DINOv2 float32
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
