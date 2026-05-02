@@ -1,32 +1,30 @@
 // Import axios instance
 import api from "./axios";
 
+const SERVICES = "/services";
+
 /*
-Create a new design request
-Customer posts furniture idea
-Example backend:
-POST /api/requests
+Create a new design request (multipart FormData: sketch_image, description, budget)
+POST /api/services/request/create/
 */
-export const createRequest = (requestData) => {
-  return api.post("/requests", requestData);
+export const createRequest = (formData) => {
+  return api.post(`${SERVICES}/request/create/`, formData, {
+    headers: { "Content-Type": undefined },
+  });
 };
 
 /*
-Get all design requests
-Designers/carpenters browse requests
-Example backend:
-GET /api/requests
+List open design requests (designers)
+GET /api/services/requests/open/
 */
-export const getRequests = () => {
-  return api.get("/requests");
+export const getOpenRequests = () => {
+  return api.get(`${SERVICES}/requests/open/`);
 };
 
 /*
-Get requests created by current user
-Customer dashboard
-Example backend:
-GET /api/requests/my
+List current customer's requests (includes nested proposals)
+GET /api/services/requests/mine/
 */
 export const getMyRequests = () => {
-  return api.get("/requests/my");
+  return api.get(`${SERVICES}/requests/mine/`);
 };

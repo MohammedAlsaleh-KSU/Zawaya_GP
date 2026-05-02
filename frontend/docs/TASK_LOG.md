@@ -151,9 +151,53 @@ Files: - src/utils/validation.js - src/pages/Login.jsx - src/pages/Signup.jsx - 
 
 ---
 
+## Phase 4 — Make My Design (Marketplace UI)
+
+22 - Task: Build request creation form UI with image upload, description, and budget inputs
+Status: DONE
+What was done: - Customer-only route with multipart POST to services request create - Preview validation toasts and redirect to dashboard
+Files: - src/pages/MakeMyDesignRequest.jsx - src/App.jsx
+
+23 - Task: Build Customer dashboard to display user requests and their statuses
+Status: DONE
+What was done: - GET requests mine with loading empty error - Expandable offers list with designer names
+Files: - src/pages/CustomerDashboard.jsx
+
+24 - Task: Build Designer dashboard to display available requests for bidding
+Status: DONE
+What was done: - GET open requests grid with sketch thumbnails and budgets - Refresh after offer
+Files: - src/pages/DesignerDashboard.jsx
+
+25 - Task: Implement offer submission UI (modal or form) with price, time, and message inputs
+Status: DONE
+What was done: - Modal form POST offer submit with DRF error display - Pending offer disables duplicate submit per user
+Files: - src/pages/DesignerDashboard.jsx
+
+26 - Task: Implement offer acceptance flow and update UI state after selection
+Status: DONE
+What was done: - POST accept per proposal - Refetch my requests after success
+Files: - src/pages/CustomerDashboard.jsx - src/api/offers.js
+
+27 - Task: Test full Make My Design flow from request creation to offer acceptance
+Status: DONE
+What was done: - Verified frontend against Django services URLs serializers and npm run build
+Files: - N/A
+
+28 - Task: Build reusable file upload utility with validation (type, size) and preview support
+Status: DONE
+What was done: - validateImageFile createImagePreviewUrl revoke helpers plus media URL resolver and API error helper
+Files: - src/utils/imageUpload.js - src/utils/mediaUrl.js - src/utils/apiErrors.js
+
+---
+
 ## Supplemental (no separate backlog row)
 
 Integration — Django auth and profile verified locally
 Status: DONE
-What was done: - End-to-end signup login profile and refresh tested against MySQL and runserver - Customer and designer dashboard routes show Phase 4 placeholder copy until marketplace UI ships
+What was done: - End-to-end signup login profile and refresh tested against MySQL and runserver - Make My Design customer and designer dashboards exercised against Django services APIs
 Files: - src/pages/CustomerDashboard.jsx - src/pages/DesignerDashboard.jsx
+
+UX polish — Navbar entry point and notification stability (post Phase 4)
+Status: DONE
+What was done: - New request only from customer dashboard removed duplicate navbar link - NotificationContext useCallback useMemo so load effects do not loop on toast updates
+Files: - src/components/Navbar.jsx - src/context/NotificationContext.jsx

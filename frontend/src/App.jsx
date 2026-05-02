@@ -35,10 +35,6 @@ function App() {
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/profile" element={<Profile />} />
-                <Route
-                  path="/make-my-design/request"
-                  element={<MakeMyDesignRequest />}
-                />
                 <Route path="/tile-matching" element={<TileMatching />} />
                 <Route
                   path="/furniture-suggestions"
@@ -49,6 +45,10 @@ function App() {
                   <Route
                     path="/make-my-design/customer"
                     element={<CustomerDashboard />}
+                  />
+                  <Route
+                    path="/make-my-design/request"
+                    element={<MakeMyDesignRequest />}
                   />
                 </Route>
 

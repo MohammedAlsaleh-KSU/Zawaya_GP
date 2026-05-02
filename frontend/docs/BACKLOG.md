@@ -131,31 +131,31 @@ Source: ADDED
 ## Phase 4 — Make My Design (Marketplace UI)
 
 22 - Task: Build request creation form UI with image upload, description, and budget inputs
-Status: TODO
+Status: DONE
 Source: NOTION
 
 23 - Task: Build Customer dashboard to display user requests and their statuses
-Status: TODO
+Status: DONE
 Source: NOTION
 
 24 - Task: Build Designer dashboard to display available requests for bidding
-Status: TODO
+Status: DONE
 Source: NOTION
 
 25 - Task: Implement offer submission UI (modal or form) with price, time, and message inputs
-Status: TODO
+Status: DONE
 Source: NOTION
 
 26 - Task: Implement offer acceptance flow and update UI state after selection
-Status: TODO
+Status: DONE
 Source: NOTION
 
 27 - Task: Test full Make My Design flow from request creation to offer acceptance
-Status: TODO
+Status: DONE
 Source: NOTION
 
 28 - Task: Build reusable file upload utility with validation (type, size) and preview support
-Status: TODO
+Status: DONE
 Source: ADDED
 
 ---

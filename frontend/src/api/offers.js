@@ -1,32 +1,21 @@
 // Import the shared axios instance
 import api from "./axios";
 
+const SERVICES = "/services";
+
 /*
 Submit an offer for a design request
-Used by designers/carpenters
-Example backend:
-POST /api/offers
+POST /api/services/offer/submit/
+Body: { request, price, expected_time, message }
 */
 export const submitOffer = (offerData) => {
-  return api.post("/offers", offerData);
+  return api.post(`${SERVICES}/offer/submit/`, offerData);
 };
 
 /*
-Get offers for a specific request
-Customer views offers they received
-Example backend:
-GET /api/offers/:requestId
+Accept an offer (customer)
+POST /api/services/offer/:proposalId/accept/
 */
-export const getOffers = (requestId) => {
-  return api.get(`/offers/${requestId}`);
-};
-
-/*
-Accept an offer
-Customer selects one offer
-Example backend:
-PUT /api/offers/:offerId/accept
-*/
-export const acceptOffer = (offerId) => {
-  return api.put(`/offers/${offerId}/accept`);
+export const acceptOffer = (proposalId) => {
+  return api.post(`${SERVICES}/offer/${proposalId}/accept/`);
 };
