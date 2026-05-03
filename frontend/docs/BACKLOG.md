@@ -163,31 +163,31 @@ Source: ADDED
 ## Phase 5 — AI Tile Matching UI
 
 29 - Task: Build tile image upload component with drag-and-drop or file picker and validation
-Status: TODO
+Status: DONE
 Source: ADDED
 
 30 - Task: Build image preview screen before submission
-Status: TODO
+Status: DONE
 Source: NOTION
 
 31 - Task: Implement loading state UI during tile analysis process
-Status: TODO
+Status: DONE
 Source: NOTION
 
 32 - Task: Build results grid to display matched tiles with ranking order
-Status: TODO
+Status: DONE
 Source: NOTION
 
 33 - Task: Build tile detail view to display product information (price, supplier, availability)
-Status: TODO
+Status: DONE
 Source: NOTION
 
 34 - Task: Implement error handling for upload, analysis failure, and no-match scenarios
-Status: TODO
+Status: DONE
 Source: NOTION
 
 35 - Task: Add frontend unit tests for tile matching components
-Status: TODO
+Status: DONE
 Source: NOTION
 
 ---
@@ -195,19 +195,19 @@ Source: NOTION
 ## Phase 6 — Smart Furniture Suggestions UI
 
 36 - Task: Build preferences step UI (room type, style, budget inputs)
-Status: TODO
+Status: DONE
 Source: NOTION
 
 37 - Task: Build generation view to display AI-generated room image
-Status: TODO
+Status: DONE
 Source: NOTION
 
 38 - Task: Build furniture list UI and interaction for viewing item details
-Status: TODO
+Status: DONE
 Source: NOTION
 
 39 - Task: Implement error handling for generation failures and invalid inputs
-Status: TODO
+Status: DONE
 Source: NOTION
 
 ---

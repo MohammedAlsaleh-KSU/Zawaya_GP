@@ -458,7 +458,25 @@ class SubmitOfferView(generics.CreateAPIView):
                 {"non_field_errors": ["You already have a pending proposal for this request."]}
             )
 
-        serializer.save(designer=designer_profile)
+        # Always persist contact fields: merge validated_data with raw JSON so a stale
+        # process or DRF edge case cannot omit them while MySQL still has NOT NULL columns.
+        initial = getattr(serializer, "initial_data", None) or {}
+        vd = serializer.validated_data
+        phone = (vd.get("contact_phone") or initial.get("contact_phone") or "").strip()
+        email = (vd.get("contact_email") or initial.get("contact_email") or "").strip()
+        if not phone:
+            raise ValidationError(
+                {"contact_phone": ["This field is required."]}
+            )
+        if not email:
+            raise ValidationError(
+                {"contact_email": ["This field is required."]}
+            )
+        serializer.save(
+            designer=designer_profile,
+            contact_phone=phone,
+            contact_email=email,
+        )
 
 
 class AcceptOfferView(APIView):

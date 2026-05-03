@@ -20,10 +20,10 @@ Pillow>=11.0.0
 # AI — Gemini (room staging + furniture)
 google-genai
 
-# AI — Tile Matching (DINOv2 + FAISS)
+# AI — Tile Matching (DINOv2; NumPy top-k — avoids faiss+torch dual OpenMP on macOS)
 torch
+torchvision
 transformers
-faiss-cpu
 numpy
 
 # Tile catalog image downloader (optional — only needed to re-import tiles)

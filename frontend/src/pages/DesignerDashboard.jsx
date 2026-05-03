@@ -19,6 +19,8 @@ function DesignerDashboard() {
   const [price, setPrice] = useState("");
   const [expectedTime, setExpectedTime] = useState("");
   const [message, setMessage] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
   const [formErrors, setFormErrors] = useState({});
   const [formMessage, setFormMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -51,6 +53,8 @@ function DesignerDashboard() {
     setPrice("");
     setExpectedTime("");
     setMessage("");
+    setContactPhone("");
+    setContactEmail("");
     setFormErrors({});
     setFormMessage("");
   }
@@ -74,6 +78,18 @@ function DesignerDashboard() {
     if (!message.trim()) {
       next.message = "Message is required.";
     }
+    const phone = contactPhone.trim();
+    if (!phone) {
+      next.contactPhone = "Phone number is required.";
+    } else if (phone.replace(/\D/g, "").length < 7) {
+      next.contactPhone = "Enter a valid phone number.";
+    }
+    const email = contactEmail.trim();
+    if (!email) {
+      next.contactEmail = "Email is required.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      next.contactEmail = "Enter a valid email address.";
+    }
     return next;
   }
 
@@ -96,6 +112,8 @@ function DesignerDashboard() {
         price: String(Number(price)),
         expected_time: expectedTime.trim(),
         message: message.trim(),
+        contact_phone: contactPhone.trim(),
+        contact_email: contactEmail.trim(),
       });
       success("Your offer was submitted.");
       setOfferFor(null);
@@ -117,7 +135,8 @@ function DesignerDashboard() {
         </h1>
         <p className="mt-2 text-sm text-gray-600 max-w-xl">
           Browse customer requests that are open for proposals. Submit an offer
-          with your price, timeline, and a short message.
+          with your price, timeline, message, and contact details so customers can
+          reach you.
         </p>
       </div>
 
@@ -273,6 +292,42 @@ function DesignerDashboard() {
                 {formErrors.message && (
                   <p className="mt-1 text-sm text-red-600">
                     {formErrors.message}
+                  </p>
+                )}
+              </div>
+              <div>
+                <Input
+                  label="Phone number"
+                  type="tel"
+                  autoComplete="tel"
+                  value={contactPhone}
+                  onChange={(e) => {
+                    setContactPhone(e.target.value);
+                    setFormErrors((p) => ({ ...p, contactPhone: undefined }));
+                  }}
+                  placeholder="+966 … or local number"
+                />
+                {formErrors.contactPhone && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {formErrors.contactPhone}
+                  </p>
+                )}
+              </div>
+              <div>
+                <Input
+                  label="Email"
+                  type="email"
+                  autoComplete="email"
+                  value={contactEmail}
+                  onChange={(e) => {
+                    setContactEmail(e.target.value);
+                    setFormErrors((p) => ({ ...p, contactEmail: undefined }));
+                  }}
+                  placeholder="you@example.com"
+                />
+                {formErrors.contactEmail && (
+                  <p className="mt-1 text-sm text-red-600">
+                    {formErrors.contactEmail}
                   </p>
                 )}
               </div>

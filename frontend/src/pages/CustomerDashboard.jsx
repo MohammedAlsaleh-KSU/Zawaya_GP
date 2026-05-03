@@ -205,6 +205,33 @@ function CustomerDashboard() {
                                     <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">
                                       {p.message}
                                     </p>
+                                    {(p.contact_phone || p.contact_email) && (
+                                      <div className="mt-3 text-sm text-gray-700 space-y-1">
+                                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
+                                          Designer contact
+                                        </p>
+                                        {p.contact_phone ? (
+                                          <p>
+                                            <a
+                                              href={`tel:${String(p.contact_phone).replace(/\s/g, "")}`}
+                                              className="font-medium text-gray-900 underline decoration-gray-300 hover:decoration-gray-600"
+                                            >
+                                              {p.contact_phone}
+                                            </a>
+                                          </p>
+                                        ) : null}
+                                        {p.contact_email ? (
+                                          <p>
+                                            <a
+                                              href={`mailto:${encodeURIComponent(p.contact_email)}`}
+                                              className="font-medium text-gray-900 underline decoration-gray-300 hover:decoration-gray-600 break-all"
+                                            >
+                                              {p.contact_email}
+                                            </a>
+                                          </p>
+                                        ) : null}
+                                      </div>
+                                    )}
                                     <p className="mt-2 text-xs text-gray-500">
                                       Offer status:{" "}
                                       {proposalStatusLabel(p.status)}

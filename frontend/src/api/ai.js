@@ -1,24 +1,39 @@
 // Import shared axios instance
 import api from "./axios";
 
+const SERVICES = "/services";
+
 /*
-Tile similarity search
-User uploads a tile image
-Backend returns similar tiles
-Example backend:
-POST /api/ai/tile-match
+Tile similarity search — multipart form field "image"
+POST /api/services/tile-match/
 */
-export const tileMatch = (imageData) => {
-  return api.post("/ai/tile-match", imageData);
+export const tileMatch = (file) => {
+  const formData = new FormData();
+  formData.append("image", file);
+  return api.post(`${SERVICES}/tile-match/`, formData, {
+    headers: { "Content-Type": undefined },
+  });
 };
 
 /*
-AI furniture suggestion
-User uploads room image + preferences
-Backend returns AI-designed room
-Example backend:
-POST /api/ai/furniture-suggestion
+Preview furniture bundle (no image) — query: theme, room_type, budget
+GET /api/services/ai-furniture/bundle/
 */
-export const furnitureSuggestion = (data) => {
-  return api.post("/ai/furniture-suggestion", data);
+export const getFurnitureBundle = (params) => {
+  return api.get(`${SERVICES}/ai-furniture/bundle/`, { params });
+};
+
+/*
+Room staging with Gemini — multipart: image, theme, room_type, budget
+POST /api/services/ai-furniture/generate/
+*/
+export const generateRoomImage = ({ file, theme, room_type, budget }) => {
+  const formData = new FormData();
+  formData.append("image", file);
+  formData.append("theme", theme);
+  formData.append("room_type", room_type);
+  formData.append("budget", String(Number(budget)));
+  return api.post(`${SERVICES}/ai-furniture/generate/`, formData, {
+    headers: { "Content-Type": undefined },
+  });
 };

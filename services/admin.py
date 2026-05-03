@@ -7,7 +7,9 @@ class DesignRequestAdmin(admin.ModelAdmin):
     list_filter = ('status', 'created_at') 
 
 class ProposalAdmin(admin.ModelAdmin):
-    list_display = ('id', 'request', 'designer', 'price', 'status', 'created_at')
+    list_display = (
+        'id', 'request', 'designer', 'price', 'contact_email', 'status', 'created_at',
+    )
 
 admin.site.register(DesignRequest, DesignRequestAdmin)
 admin.site.register(Proposal, ProposalAdmin)

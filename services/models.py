@@ -19,10 +19,13 @@ class DesignRequest(models.Model):
 class Proposal(models.Model):
     request = models.ForeignKey(DesignRequest, on_delete=models.CASCADE, related_name='proposals')
     designer = models.ForeignKey(Designer, on_delete=models.CASCADE)
-    
+
     price = models.DecimalField(max_digits=12, decimal_places=2)
     expected_time = models.CharField(max_length=100) # "string" in ERD
     message = models.TextField()
+    # How the customer can reach this designer after reviewing the offer
+    contact_phone = models.CharField(max_length=32, blank=True, default='')
+    contact_email = models.EmailField(blank=True, default='')
     status = models.CharField(max_length=50, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
 

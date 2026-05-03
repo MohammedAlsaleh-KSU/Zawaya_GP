@@ -35,6 +35,18 @@ function Navbar() {
           {isAuthenticated ? (
             <>
               <Link
+                to="/tile-matching"
+                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
+              >
+                Tile matching
+              </Link>
+              <Link
+                to="/furniture-suggestions"
+                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
+              >
+                Room ideas
+              </Link>
+              <Link
                 to="/profile"
                 className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
               >
