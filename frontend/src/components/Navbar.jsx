@@ -3,6 +3,12 @@ import { useAuth } from "../context/AuthContext";
 import { useNotification } from "../context/NotificationContext";
 import { ROLES } from "../utils/roles";
 
+const navLink =
+  "text-stone-300/90 hover:text-accent transition-colors duration-200 text-sm font-medium";
+
+const navBtnPrimary =
+  "px-4 py-2 rounded-sm bg-accent text-heritage font-semibold text-sm tracking-wide hover:bg-accent-hover transition-colors duration-200";
+
 function Navbar() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
@@ -16,79 +22,73 @@ function Navbar() {
 
   const isCustomer = user?.role === ROLES.CUSTOMER;
   const isDesigner = user?.role === ROLES.DESIGNER;
+  const isVendor = user?.role === ROLES.VENDOR;
 
   return (
-    <header className="bg-white border-b border-gray-200">
-      <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
-        <Link to="/" className="text-xl font-semibold tracking-tight">
-          ZAWAYA
+    <header className="sticky top-0 z-50 bg-heritage/95 backdrop-blur-md border-b border-white/10">
+      <div className="max-w-6xl mx-auto px-6 py-3 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <Link
+          to="/"
+          className="flex items-center shrink-0 gap-3"
+          aria-label="Zawaya home"
+        >
+          <span className="rounded-sm bg-black/25 p-1.5 ring-1 ring-white/10">
+            <img
+              src="/zawaya-logo.png"
+              alt=""
+              className="h-9 w-auto max-w-[120px] object-contain"
+            />
+          </span>
+          <span className="font-display text-lg text-parchment/95 tracking-wide hidden sm:inline">
+            Zawaya
+          </span>
         </Link>
 
-        <nav className="flex items-center gap-8 text-sm font-medium">
-          <Link
-            to="/"
-            className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-          >
+        <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 justify-start sm:justify-end">
+          <Link to="/" className={navLink}>
             Home
           </Link>
 
           {isAuthenticated ? (
             <>
-              <Link
-                to="/tile-matching"
-                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-              >
-                Tile matching
-              </Link>
-              <Link
-                to="/furniture-suggestions"
-                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-              >
-                Room ideas
-              </Link>
-              <Link
-                to="/profile"
-                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-              >
+              {!isVendor && (
+                <>
+                  <Link to="/tile-matching" className={navLink}>
+                    Tile matching
+                  </Link>
+                  <Link to="/furniture-suggestions" className={navLink}>
+                    Room ideas
+                  </Link>
+                </>
+              )}
+              <Link to="/profile" className={navLink}>
                 Profile
               </Link>
               {isCustomer && (
-                <Link
-                  to="/make-my-design/customer"
-                  className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-                >
-                  Customer Dashboard
+                <Link to="/make-my-design/customer" className={navLink}>
+                  Customer dashboard
                 </Link>
               )}
               {isDesigner && (
-                <Link
-                  to="/make-my-design/designer"
-                  className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-                >
-                  Designer Dashboard
+                <Link to="/make-my-design/designer" className={navLink}>
+                  Designer dashboard
                 </Link>
               )}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="px-4 py-2 rounded-md bg-black text-white hover:bg-gray-900 transition-colors duration-200"
-              >
+              {isVendor && (
+                <Link to="/vendor" className={navLink}>
+                  Supplier hub
+                </Link>
+              )}
+              <button type="button" onClick={handleLogout} className={navBtnPrimary}>
                 Logout
               </button>
             </>
           ) : (
             <>
-              <Link
-                to="/login"
-                className="text-gray-500 hover:text-gray-900 transition-colors duration-200"
-              >
+              <Link to="/login" className={navLink}>
                 Login
               </Link>
-
-              <Link
-                to="/signup"
-                className="px-4 py-2 rounded-md bg-black text-white hover:bg-gray-900 transition-colors duration-200"
-              >
+              <Link to="/signup" className={navBtnPrimary}>
                 Sign up
               </Link>
             </>

@@ -36,7 +36,10 @@ function FurnitureItemDetailModal({ open, onClose, item }) {
       />
       <div className="relative bg-white rounded-xl shadow-lg max-w-lg w-full max-h-[90vh] overflow-y-auto border border-gray-200 p-6">
         <div className="flex justify-between items-start gap-4">
-          <h2 id="furniture-detail-title" className="text-lg font-semibold pr-8">
+          <h2
+            id="furniture-detail-title"
+            className="text-lg font-semibold pr-8"
+          >
             {item.name}
           </h2>
           <Button type="button" variant="secondary" onClick={onClose}>

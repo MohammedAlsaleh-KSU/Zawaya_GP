@@ -115,6 +115,9 @@ class TileMatchView(APIView):
         results = []
         for rank, match in enumerate(unique_matches, start=1):
             tile = match['tile']
+            supplier_label = tile.supplier
+            if getattr(tile, "vendor_id", None) and tile.vendor:
+                supplier_label = tile.vendor.company_name or supplier_label
             results.append({
                 'rank':       rank,
                 'similarity': match['similarity'],
@@ -124,7 +127,7 @@ class TileMatchView(APIView):
                     'category':  tile.category,
                     'color':     tile.color,
                     'price':     float(tile.price) if tile.price else None,
-                    'supplier':  tile.supplier,
+                    'supplier':  supplier_label,
                     'image_url': request.build_absolute_uri(tile.image.url) if tile.image else None,
                 }
             })
@@ -205,6 +208,11 @@ class GenerateRoomBundleView(APIView):
                     "category": item.category,
                     "price": float(item.price) if item.price is not None else None,
                     "image_url": request.build_absolute_uri(item.image.url) if item.image else None,
+                    "vendor_name": (
+                        item.vendor.company_name
+                        if getattr(item, "vendor_id", None) and item.vendor
+                        else None
+                    ),
                 }
                 for item in bundle
             ]
@@ -399,6 +407,11 @@ class GenerateRoomImageView(APIView):
                     'category': item.category,
                     'price': float(item.price) if item.price is not None else None,
                     'image_url': request.build_absolute_uri(item.image.url) if item.image else None,
+                    'vendor_name': (
+                        item.vendor.company_name
+                        if getattr(item, 'vendor_id', None) and item.vendor
+                        else None
+                    ),
                 }
                 for item in bundle
             ]

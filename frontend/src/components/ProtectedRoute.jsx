@@ -6,7 +6,9 @@ function ProtectedRoute() {
   const location = useLocation();
 
   if (loading) {
-    return <p className="p-6 text-sm text-gray-500">Checking session...</p>;
+    return (
+      <p className="p-6 text-sm text-ink-muted">Checking session...</p>
+    );
   }
 
   if (!isAuthenticated) {
@@ -17,4 +19,3 @@ function ProtectedRoute() {
 }
 
 export default ProtectedRoute;
-

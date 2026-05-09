@@ -19,11 +19,7 @@ function TileImagePreview({
         />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Button
-          type="button"
-          onClick={onAnalyze}
-          disabled={disabled}
-        >
+        <Button type="button" onClick={onAnalyze} disabled={disabled}>
           Find similar tiles
         </Button>
         <Button

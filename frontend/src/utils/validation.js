@@ -1,3 +1,5 @@
+import { ROLES } from "./roles";
+
 export function isValidEmail(email) {
   return /^\S+@\S+\.\S+$/.test(email);
 }
@@ -21,7 +23,13 @@ export function validateLoginForm({ username, password }) {
   return errors;
 }
 
-export function validateSignupForm({ username, email, password, role }) {
+export function validateSignupForm({
+  username,
+  email,
+  password,
+  role,
+  companyName,
+}) {
   const errors = {};
 
   if (!username.trim()) {
@@ -42,6 +50,10 @@ export function validateSignupForm({ username, email, password, role }) {
 
   if (!role) {
     errors.role = "Role is required.";
+  }
+
+  if (role === ROLES.VENDOR && !(companyName || "").trim()) {
+    errors.companyName = "Company name is required for supplier accounts.";
   }
 
   return errors;

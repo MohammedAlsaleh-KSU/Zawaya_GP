@@ -10,6 +10,13 @@ from .views import (
     GenerateRoomImageView,
     TileMatchView,
 )
+from .vendor_catalog import (
+    VendorCatalogMetaView,
+    VendorFurnitureDetailView,
+    VendorFurnitureListCreateView,
+    VendorTileDetailView,
+    VendorTileListCreateView,
+)
 
 urlpatterns = [
     path('request/create/', CreateDesignRequestView.as_view(), name='create-request'),
@@ -20,4 +27,17 @@ urlpatterns = [
     path('ai-furniture/bundle/', GenerateRoomBundleView.as_view(), name='generate_bundle'),
     path('ai-furniture/generate/', GenerateRoomImageView.as_view(), name='generate_image'),
     path('tile-match/', TileMatchView.as_view(), name='tile_match'),
+    path('vendor/catalog/meta/', VendorCatalogMetaView.as_view(), name='vendor_catalog_meta'),
+    path('vendor/tiles/', VendorTileListCreateView.as_view(), name='vendor_tiles'),
+    path('vendor/tiles/<int:pk>/', VendorTileDetailView.as_view(), name='vendor_tile_detail'),
+    path(
+        'vendor/furniture/',
+        VendorFurnitureListCreateView.as_view(),
+        name='vendor_furniture',
+    ),
+    path(
+        'vendor/furniture/<int:pk>/',
+        VendorFurnitureDetailView.as_view(),
+        name='vendor_furniture_detail',
+    ),
 ]

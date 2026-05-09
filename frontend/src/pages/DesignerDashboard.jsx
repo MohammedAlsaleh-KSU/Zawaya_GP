@@ -30,13 +30,10 @@ function DesignerDashboard() {
     setError(null);
     try {
       const { data } = await getOpenRequests();
-      const list = Array.isArray(data) ? data : data?.results ?? [];
+      const list = Array.isArray(data) ? data : (data?.results ?? []);
       setRequests(list);
     } catch (err) {
-      const message = getApiErrorMessage(
-        err,
-        "Could not load open requests."
-      );
+      const message = getApiErrorMessage(err, "Could not load open requests.");
       setError(message);
       notifyError(message);
     } finally {
@@ -135,14 +132,12 @@ function DesignerDashboard() {
         </h1>
         <p className="mt-2 text-sm text-gray-600 max-w-xl">
           Browse customer requests that are open for proposals. Submit an offer
-          with your price, timeline, message, and contact details so customers can
-          reach you.
+          with your price, timeline, message, and contact details so customers
+          can reach you.
         </p>
       </div>
 
-      {loading && (
-        <p className="text-sm text-gray-500">Loading requests…</p>
-      )}
+      {loading && <p className="text-sm text-gray-500">Loading requests…</p>}
 
       {error && !loading && (
         <Card>
@@ -170,8 +165,7 @@ function DesignerDashboard() {
             const myPending =
               Array.isArray(req.proposals) &&
               req.proposals.some(
-                (p) =>
-                  p.status === "pending" && p.designer_id === user?.id
+                (p) => p.status === "pending" && p.designer_id === user?.id,
               );
 
             return (
@@ -256,7 +250,9 @@ function DesignerDashboard() {
                   placeholder="0.00"
                 />
                 {formErrors.price && (
-                  <p className="mt-1 text-sm text-red-600">{formErrors.price}</p>
+                  <p className="mt-1 text-sm text-red-600">
+                    {formErrors.price}
+                  </p>
                 )}
               </div>
               <div>

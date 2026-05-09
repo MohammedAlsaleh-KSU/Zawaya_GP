@@ -18,7 +18,7 @@ import { useNotification } from "../context/NotificationContext";
 function TileMatching() {
   const { error: notifyError } = useNotification();
   const [phase, setPhase] = useState(
-    /** @type {'upload' | 'preview' | 'loading' | 'results'} */ ("upload")
+    /** @type {'upload' | 'preview' | 'loading' | 'results'} */ ("upload"),
   );
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -79,7 +79,7 @@ function TileMatching() {
     } catch (err) {
       const message = getApiErrorMessage(
         err,
-        "Tile matching failed. Please try again."
+        "Tile matching failed. Please try again.",
       );
       setAnalysisError(message);
       setPhase("preview");
@@ -112,10 +112,7 @@ function TileMatching() {
 
       <Card>
         {phase === "upload" && (
-          <TileImageUpload
-            onFile={handleFileChosen}
-            error={uploadError}
-          />
+          <TileImageUpload onFile={handleFileChosen} error={uploadError} />
         )}
 
         {phase === "preview" && previewUrl && (

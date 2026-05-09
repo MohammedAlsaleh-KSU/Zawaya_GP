@@ -15,11 +15,12 @@ function renderHome() {
 }
 
 describe("Home", () => {
-  it("renders hero and three feature areas", () => {
+  it("renders hero and feature areas", () => {
     renderHome();
     expect(screen.getByRole("heading", { name: /^ZAWAYA$/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /AI tile matching/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Smart room ideas/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Make my design/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Supplier hub/i })).toBeInTheDocument();
   });
 });

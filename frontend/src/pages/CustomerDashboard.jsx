@@ -34,7 +34,7 @@ function CustomerDashboard() {
     setError(null);
     try {
       const { data } = await getMyRequests();
-      const list = Array.isArray(data) ? data : data?.results ?? [];
+      const list = Array.isArray(data) ? data : (data?.results ?? []);
       setRequests(list);
     } catch (err) {
       const message = getApiErrorMessage(err, "Could not load your requests.");
@@ -140,7 +140,9 @@ function CustomerDashboard() {
                         <p className="mt-2 text-xs text-gray-500">
                           Budget:{" "}
                           <span className="font-medium text-gray-700">
-                            {req.budget != null ? Number(req.budget).toLocaleString() : "—"}
+                            {req.budget != null
+                              ? Number(req.budget).toLocaleString()
+                              : "—"}
                           </span>
                           {" · "}
                           Status:{" "}
@@ -159,9 +161,7 @@ function CustomerDashboard() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() =>
-                        setExpandedId(isOpen ? null : req.id)
-                      }
+                      onClick={() => setExpandedId(isOpen ? null : req.id)}
                     >
                       {isOpen ? "Hide offers" : `Offers (${proposals.length})`}
                     </Button>
@@ -178,8 +178,7 @@ function CustomerDashboard() {
                         <ul className="space-y-4">
                           {proposals.map((p) => {
                             const canAccept =
-                              req.status === "open" &&
-                              p.status === "pending";
+                              req.status === "open" && p.status === "pending";
                             return (
                               <li
                                 key={p.id}

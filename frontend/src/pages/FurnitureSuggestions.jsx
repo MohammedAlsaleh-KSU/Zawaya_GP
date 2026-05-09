@@ -26,7 +26,7 @@ function FurnitureSuggestions() {
   const [phase, setPhase] = useState(
     /** @type {'upload' | 'preview' | 'preferences' | 'generating' | 'results'} */ (
       "upload"
-    )
+    ),
   );
   const [file, setFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -132,13 +132,13 @@ function FurnitureSuggestions() {
       const items = data?.selected_items;
       if (!Array.isArray(items) || items.length === 0) {
         notifyError(
-          "No furniture items were selected for this room and style. Try Living Room with a budget that fits your catalog."
+          "No furniture items were selected for this room and style. Try Living Room with a budget that fits your catalog.",
         );
       }
     } catch (err) {
       const message = getApiErrorMessage(
         err,
-        "Could not generate the room. Please try again."
+        "Could not generate the room. Please try again.",
       );
       setGenError(message);
       setPhase("preferences");
@@ -153,17 +153,14 @@ function FurnitureSuggestions() {
           Smart furniture suggestions
         </h1>
         <p className="mt-2 text-gray-600 text-sm max-w-2xl">
-          Upload a room photo, choose style and budget, and get an AI-staged image
-          plus a list of matching furniture from the catalog.
+          Upload a room photo, choose style and budget, and get an AI-staged
+          image plus a list of matching furniture from the catalog.
         </p>
       </div>
 
       <Card>
         {phase === "upload" && (
-          <RoomPhotoUpload
-            onFile={handleFileChosen}
-            error={uploadError}
-          />
+          <RoomPhotoUpload onFile={handleFileChosen} error={uploadError} />
         )}
 
         {phase === "preview" && previewUrl && (
@@ -205,7 +202,8 @@ function FurnitureSuggestions() {
             <p className="text-xs text-gray-500">
               The server picks furniture bundles from the database; bundle logic
               currently targets <strong>Living Room</strong> items. Other room
-              types may return fewer or no pieces until the catalog supports them.
+              types may return fewer or no pieces until the catalog supports
+              them.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -225,7 +223,9 @@ function FurnitureSuggestions() {
                   ))}
                 </select>
                 {fieldErrors.room_type ? (
-                  <p className="text-sm text-red-600">{fieldErrors.room_type}</p>
+                  <p className="text-sm text-red-600">
+                    {fieldErrors.room_type}
+                  </p>
                 ) : null}
               </div>
 
@@ -291,7 +291,9 @@ function FurnitureSuggestions() {
         {phase === "results" && result && (
           <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-medium text-gray-900">Your staged room</h2>
+              <h2 className="text-lg font-medium text-gray-900">
+                Your staged room
+              </h2>
               <Button type="button" variant="secondary" onClick={resetAll}>
                 Start over
               </Button>
@@ -306,7 +308,9 @@ function FurnitureSuggestions() {
                 />
               </div>
             ) : (
-              <p className="text-sm text-gray-500">No generated image URL returned.</p>
+              <p className="text-sm text-gray-500">
+                No generated image URL returned.
+              </p>
             )}
 
             <div>
@@ -314,7 +318,9 @@ function FurnitureSuggestions() {
                 Furniture in this design
               </h3>
               {result.furniture_placed ? (
-                <p className="text-sm text-gray-600 mb-4">{result.furniture_placed}</p>
+                <p className="text-sm text-gray-600 mb-4">
+                  {result.furniture_placed}
+                </p>
               ) : null}
               {Array.isArray(result.selected_items) &&
               result.selected_items.length > 0 ? (

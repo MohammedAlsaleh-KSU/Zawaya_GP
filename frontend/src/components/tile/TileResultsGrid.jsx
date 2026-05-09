@@ -15,9 +15,7 @@ function TileResultsGrid({ results, onSelect }) {
       {results.map((row) => {
         const t = row.tile;
         const pct =
-          typeof row.similarity === "number"
-            ? Math.round(row.similarity)
-            : "—";
+          typeof row.similarity === "number" ? Math.round(row.similarity) : "—";
         return (
           <li key={`${t.id}-${row.rank}`}>
             <button
@@ -42,9 +40,7 @@ function TileResultsGrid({ results, onSelect }) {
                 <p className="font-medium text-gray-900 line-clamp-2 text-sm mt-0.5">
                   {t.name}
                 </p>
-                <p className="text-sm text-gray-600 mt-1">
-                  Match: {pct}%
-                </p>
+                <p className="text-sm text-gray-600 mt-1">Match: {pct}%</p>
               </div>
             </button>
           </li>

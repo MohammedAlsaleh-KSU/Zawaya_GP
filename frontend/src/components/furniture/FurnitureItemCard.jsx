@@ -26,7 +26,9 @@ function FurnitureItemCard({ item, onSelect }) {
         )}
       </div>
       <div className="p-3">
-        <p className="font-medium text-gray-900 line-clamp-2 text-sm">{item.name}</p>
+        <p className="font-medium text-gray-900 line-clamp-2 text-sm">
+          {item.name}
+        </p>
         <p className="text-xs text-gray-500 mt-0.5">{item.category || "—"}</p>
         <p className="text-sm text-gray-700 mt-1">{priceLabel}</p>
       </div>

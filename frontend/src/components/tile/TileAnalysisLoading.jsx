@@ -11,7 +11,9 @@ function TileAnalysisLoading() {
         aria-hidden
       />
       <p className="text-gray-600 text-sm font-medium">Analyzing your tile…</p>
-      <p className="text-gray-400 text-xs">Comparing with the product catalog</p>
+      <p className="text-gray-400 text-xs">
+        Comparing with the product catalog
+      </p>
     </div>
   );
 }

@@ -18,9 +18,7 @@ function TileDetailModal({ open, onClose, row }) {
 
   const t = row.tile;
   const sim =
-    typeof row.similarity === "number"
-      ? `${Math.round(row.similarity)}%`
-      : "—";
+    typeof row.similarity === "number" ? `${Math.round(row.similarity)}%` : "—";
 
   return (
     <div
