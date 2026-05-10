@@ -32,11 +32,18 @@ function Navbar() {
           className="flex items-center shrink-0 gap-3"
           aria-label="Zawaya home"
         >
-          <span className="rounded-sm bg-black/25 p-1.5 ring-1 ring-white/10">
+          <span className="relative flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg">
+            <span
+              className="absolute inset-0 bg-heritage"
+              aria-hidden
+            />
             <img
               src="/zawaya-logo.png"
               alt=""
-              className="h-9 w-auto max-w-[120px] object-contain"
+              width={48}
+              height={48}
+              className="relative z-10 h-[88%] w-[88%] object-contain mix-blend-lighten"
+              decoding="async"
             />
           </span>
           <span className="font-display text-lg text-parchment/95 tracking-wide hidden sm:inline">

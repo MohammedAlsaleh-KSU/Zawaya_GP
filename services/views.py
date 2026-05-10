@@ -23,6 +23,29 @@ from PIL import Image
 import io
 
 
+def _downscale_pil_image(im: Image.Image, max_side: int) -> Image.Image:
+    """Resize so longest edge is at most max_side (keeps aspect ratio)."""
+    im = im.convert("RGB")
+    w, h = im.size
+    if max(w, h) <= max_side:
+        return im
+    scale = max_side / float(max(w, h))
+    nw, nh = int(w * scale), int(h * scale)
+    return im.resize((nw, nh), Image.Resampling.LANCZOS)
+
+
+def _prepare_room_image_for_gemini(raw_bytes: bytes, max_side: int = 1280) -> tuple[bytes, Image.Image]:
+    """
+    Camera photos are often 3000–4000px; Gemini is much faster on ~1k–1.3k edges.
+    Returns (jpeg_bytes, RGB PIL image) for both API steps.
+    """
+    im = Image.open(io.BytesIO(raw_bytes))
+    im = _downscale_pil_image(im, max_side)
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=87, optimize=True)
+    return buf.getvalue(), im
+
+
 # ── Tile Matching ─────────────────────────────────────────────────────────────
 
 class TileMatchView(APIView):
@@ -267,33 +290,38 @@ class GenerateRoomImageView(APIView):
 
         furniture_names = ", ".join([item.name for item in bundle])
 
-        # Read room image bytes once — reused in both Gemini calls
         room_image.seek(0)
-        room_bytes = room_image.read()
-        room_pil   = Image.open(io.BytesIO(room_bytes)).convert('RGB')
+        raw_room_bytes = room_image.read()
+        room_bytes, room_pil = _prepare_room_image_for_gemini(raw_room_bytes)
+
+        fast = str(request.data.get("fast", "")).lower() in ("1", "true", "yes", "on")
 
         # --- Call Gemini ---
         try:
             client = genai.Client(api_key=django_settings.GEMINI_API_KEY)
 
-            # ── STEP 1: Ask Gemini to describe the room in precise visual detail ──
-            # We use the fast text model (no image output needed here).
-            # This description becomes a hard anchor for step 2 so the generative
-            # model knows exactly what architectural elements must be preserved.
-            desc_resp = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=[
-                    types.Part.from_bytes(data=room_bytes, mime_type='image/jpeg'),
-                    (
-                        "Describe this empty room in precise visual detail for a 3D artist who must "
-                        "recreate it exactly. Cover: wall materials/colors/textures, floor type/color/grain, "
-                        "ceiling height/finish/lighting fixtures, window size/position/frame style, "
-                        "exact camera angle and height, perspective distortion, and ambient light direction. "
-                        "Be as specific as possible. Output only the description, no commentary."
-                    )
-                ]
-            )
-            room_description = desc_resp.text.strip()
+            # STEP 1 (optional): Room caption anchors the image model. Skipping saves
+            # one round trip (~few–30s) but can loosen architecture preservation.
+            if fast:
+                room_description = (
+                    "Use the first attached image as the only source of truth for this room. "
+                    "Preserve walls, floor, ceiling, windows, camera angle, and lighting exactly."
+                )
+            else:
+                desc_resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[
+                        types.Part.from_bytes(data=room_bytes, mime_type="image/jpeg"),
+                        (
+                            "Describe this empty room in precise visual detail for a 3D artist who must "
+                            "recreate it exactly. Cover: wall materials/colors/textures, floor type/color/grain, "
+                            "ceiling height/finish/lighting fixtures, window size/position/frame style, "
+                            "exact camera angle and height, perspective distortion, and ambient light direction. "
+                            "Be as specific as possible. Output only the description, no commentary."
+                        ),
+                    ],
+                )
+                room_description = desc_resp.text.strip()
 
             # ── STEP 2: Generate staged room using description + room image + products ──
             contents = []
@@ -332,7 +360,8 @@ class GenerateRoomImageView(APIView):
                 if item.image:
                     try:
                         contents.append(f"Furniture item — {item.name} ({item.category}):")
-                        contents.append(Image.open(item.image.path))
+                        ref = Image.open(item.image.path)
+                        contents.append(_downscale_pil_image(ref, 768))
                     except Exception:
                         pass
 

@@ -82,6 +82,7 @@ describe("FurnitureSuggestions", () => {
       theme: "Modern",
       room_type: "Living Room",
       budget: 10000,
+      fast: true,
     });
     expect(screen.getByAltText(/AI staged room/i)).toBeInTheDocument();
     expect(screen.getByText("Sofa")).toBeInTheDocument();

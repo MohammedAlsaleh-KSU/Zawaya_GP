@@ -45,7 +45,10 @@ function Home() {
           <img
             src="/zawaya-logo.png"
             alt=""
-            className="mx-auto h-24 md:h-28 w-auto max-w-[200px] object-contain drop-shadow-lg"
+            width={176}
+            height={176}
+            className="relative z-10 mx-auto h-28 w-28 sm:h-36 sm:w-36 md:h-40 md:w-40 object-contain mix-blend-lighten drop-shadow-[0_6px_20px_rgba(0,0,0,0.25)]"
+            decoding="async"
           />
           <h1 id="hero-heading" className="sr-only">
             Zawaya

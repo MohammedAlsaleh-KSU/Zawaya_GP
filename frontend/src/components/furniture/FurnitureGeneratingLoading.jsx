@@ -14,7 +14,9 @@ function FurnitureGeneratingLoading() {
         Generating your staged room…
       </p>
       <p className="text-gray-400 text-xs text-center max-w-sm">
-        This uses AI and may take a minute. Please keep this tab open.
+        Image generation can take <strong>several minutes</strong> when the API
+        is busy. Keep this tab open and don&apos;t refresh. Use &quot;Faster
+        generation&quot; to skip the extra room-analysis step when possible.
       </p>
     </div>
   );

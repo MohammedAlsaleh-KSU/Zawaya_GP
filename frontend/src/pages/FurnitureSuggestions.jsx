@@ -36,6 +36,7 @@ function FurnitureSuggestions() {
   const [roomType, setRoomType] = useState("Living Room");
   const [theme, setTheme] = useState("Modern");
   const [budget, setBudget] = useState("");
+  const [fastGeneration, setFastGeneration] = useState(true);
   const [result, setResult] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
   const previewObjectUrlRef = useRef(null);
@@ -60,6 +61,7 @@ function FurnitureSuggestions() {
     setRoomType("Living Room");
     setTheme("Modern");
     setBudget("");
+    setFastGeneration(true);
     setResult(null);
     setDetailItem(null);
   }, []);
@@ -126,6 +128,7 @@ function FurnitureSuggestions() {
         theme: theme.trim(),
         room_type: roomType.trim(),
         budget: Number(budget),
+        fast: fastGeneration,
       });
       setResult(data);
       setPhase("results");
@@ -266,6 +269,23 @@ function FurnitureSuggestions() {
                 <p className="text-sm text-red-600">{fieldErrors.budget}</p>
               ) : null}
             </div>
+
+            <label className="flex items-start gap-2 cursor-pointer max-w-xl">
+              <input
+                type="checkbox"
+                className="mt-1 rounded border-gray-300"
+                checked={fastGeneration}
+                onChange={(e) => setFastGeneration(e.target.checked)}
+              />
+              <span className="text-sm text-gray-600">
+                <span className="font-medium text-gray-800">
+                  Faster generation
+                </span>
+                — skips an extra AI “room analysis” step before drawing furniture.
+                Usually quicker; turn off if walls or perspective drift in the
+                result.
+              </span>
+            </label>
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={runGeneration}>
