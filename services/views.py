@@ -447,6 +447,12 @@ class GenerateRoomImageView(APIView):
         }, status=status.HTTP_200_OK)
 
 
+#==================== Make My Design ====================
+
+
+#______________________Customer______________________
+
+# Customer - Create Request
 class CreateDesignRequestView(generics.CreateAPIView):
     queryset = DesignRequest.objects.all()
     serializer_class = DesignRequestSerializer
@@ -458,17 +464,8 @@ class CreateDesignRequestView(generics.CreateAPIView):
         serializer.save(customer=customer_profile)
 
 
-class OpenRequestsListView(generics.ListAPIView):
-    serializer_class = DesignRequestSerializer
-    permission_classes = [permissions.IsAuthenticated, IsDesigner]
-
-    def get_queryset(self):
-        # Filter: Only show requests that are 'open' (waiting for proposals)
-        return DesignRequest.objects.filter(status='open').order_by('-created_at')
-
-
+# Customer - My Requests
 class MyRequestsListView(generics.ListAPIView):
-    """List all design requests created by the logged-in customer, including their proposals."""
     serializer_class = DesignRequestSerializer
     permission_classes = [permissions.IsAuthenticated, IsCustomer]
 
@@ -477,50 +474,7 @@ class MyRequestsListView(generics.ListAPIView):
         return DesignRequest.objects.filter(customer=customer_profile).order_by('-created_at')
 
 
-class SubmitOfferView(generics.CreateAPIView):
-    queryset = Proposal.objects.all()
-    serializer_class = ProposalSerializer
-    permission_classes = [permissions.IsAuthenticated, IsDesigner]
-
-    def perform_create(self, serializer):
-        designer_profile = Designer.objects.get(user=self.request.user)
-        design_request = serializer.validated_data["request"]
-
-        if design_request.status != "open":
-            raise ValidationError(
-                {"request": "This design request is no longer open for new proposals."}
-            )
-
-        if Proposal.objects.filter(
-            request=design_request,
-            designer=designer_profile,
-            status="pending",
-        ).exists():
-            raise ValidationError(
-                {"non_field_errors": ["You already have a pending proposal for this request."]}
-            )
-
-        # Always persist contact fields: merge validated_data with raw JSON so a stale
-        # process or DRF edge case cannot omit them while MySQL still has NOT NULL columns.
-        initial = getattr(serializer, "initial_data", None) or {}
-        vd = serializer.validated_data
-        phone = (vd.get("contact_phone") or initial.get("contact_phone") or "").strip()
-        email = (vd.get("contact_email") or initial.get("contact_email") or "").strip()
-        if not phone:
-            raise ValidationError(
-                {"contact_phone": ["This field is required."]}
-            )
-        if not email:
-            raise ValidationError(
-                {"contact_email": ["This field is required."]}
-            )
-        serializer.save(
-            designer=designer_profile,
-            contact_phone=phone,
-            contact_email=email,
-        )
-
-
+# Customer - Accept Offer
 class AcceptOfferView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsCustomer]
 
@@ -565,3 +519,209 @@ class AcceptOfferView(APIView):
             return Response({"error": "Proposal not found."}, status=status.HTTP_404_NOT_FOUND)
         except Customer.DoesNotExist:
             return Response({"error": "Only customers can accept offers."}, status=status.HTTP_400_BAD_REQUEST)
+
+# Customer - Approve Design
+class ApproveDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Ensure the project was delivered by the designer first
+            if design_request.status != "delivered":
+                return Response(
+                    {"error": "Design must be delivered by the designer first before approval."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the request as officially completed
+            design_request.status = "completed"
+            design_request.save()
+
+            return Response({"message": "Design approved and marked as completed!"}, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or you are not authorized."}, status=status.HTTP_404_NOT_FOUND)
+
+
+# Customer - Reject Design
+class RejectDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Ensure the design was delivered before it can be rejected
+            if design_request.status != "delivered":
+                return Response(
+                    {"error": "You can only reject designs that have been delivered."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Send the project back to the designer for revision
+            design_request.status = "in_progress"
+            design_request.save()
+
+            return Response({"message": "Design rejected. Project sent back to the designer for revision."}, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or unauthorized."}, status=status.HTTP_404_NOT_FOUND)
+
+
+# Customer - Raise Dispute
+class CustomerRaiseDisputeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Customer can raise a dispute if the project is active or delivered
+            if design_request.status not in ["in_progress", "delivered"]:
+                return Response(
+                    {"error": "You can only dispute active or delivered projects."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the project as disputed for admin intervention
+            design_request.status = "disputed"
+            design_request.save()
+
+            return Response({
+                "message": "Dispute raised successfully. The admin will review the project and contact both parties."
+            }, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or unauthorized."}, status=status.HTTP_404_NOT_FOUND)
+
+#______________________Designer______________________
+
+# Designer - Open Requests
+class OpenRequestsListView(generics.ListAPIView):
+    serializer_class = DesignRequestSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def get_queryset(self):
+        # Filter: Only show requests that are 'open' (waiting for proposals)
+        return DesignRequest.objects.filter(status='open').order_by('-created_at')
+
+
+
+# Designer - Submit Offer
+class SubmitOfferView(generics.CreateAPIView):
+    queryset = Proposal.objects.all()
+    serializer_class = ProposalSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def perform_create(self, serializer):
+        designer_profile = Designer.objects.get(user=self.request.user)
+        design_request = serializer.validated_data["request"]
+
+        if design_request.status != "open":
+            raise ValidationError(
+                {"request": "This design request is no longer open for new proposals."}
+            )
+
+        if Proposal.objects.filter(
+            request=design_request,
+            designer=designer_profile,
+            status="pending",
+        ).exists():
+            raise ValidationError(
+                {"non_field_errors": ["You already have a pending proposal for this request."]}
+            )
+
+        # Always persist contact fields: merge validated_data with raw JSON so a stale
+        # process or DRF edge case cannot omit them while MySQL still has NOT NULL columns.
+        initial = getattr(serializer, "initial_data", None) or {}
+        vd = serializer.validated_data
+        phone = (vd.get("contact_phone") or initial.get("contact_phone") or "").strip()
+        email = (vd.get("contact_email") or initial.get("contact_email") or "").strip()
+        if not phone:
+            raise ValidationError(
+                {"contact_phone": ["This field is required."]}
+            )
+        if not email:
+            raise ValidationError(
+                {"contact_email": ["This field is required."]}
+            )
+        serializer.save(
+            designer=designer_profile,
+            contact_phone=phone,
+            contact_email=email,
+        )
+
+
+# Designer - Deliver Design
+class DeliverDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def post(self, request, request_id):
+        try:
+            current_designer = Designer.objects.get(user=request.user)
+            
+            # Ensure this designer owns the accepted proposal for this request
+            proposal = Proposal.objects.get(request_id=request_id, designer=current_designer, status='accepted')
+            design_request = proposal.request
+
+            # Project must be in progress to be delivered
+            if design_request.status != "in_progress":
+                return Response(
+                    {"error": "Design must be in progress to be delivered."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark as delivered waiting for customer approval
+            design_request.status = "delivered"
+            design_request.save()
+
+            return Response({"message": "Design marked as delivered! Waiting for customer approval."}, status=status.HTTP_200_OK)
+
+        except Proposal.DoesNotExist:
+            return Response({"error": "You are not the assigned designer for this design or proposal not found."}, status=status.HTTP_403_FORBIDDEN)
+
+# Designer - My Proposals
+class MyProposalsListView(generics.ListAPIView):
+    serializer_class = ProposalSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def get_queryset(self):
+        designer_profile = Designer.objects.get(user=self.request.user)
+        # Return all proposals ordered by newest first
+        return Proposal.objects.filter(designer=designer_profile).order_by('-created_at')
+
+
+# Designer - Raise Dispute
+class RaiseDisputeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def post(self, request, request_id):
+        try:
+            current_designer = Designer.objects.get(user=request.user)
+            
+            # Ensure this designer owns the accepted proposal for this request
+            proposal = Proposal.objects.get(request_id=request_id, designer=current_designer, status='accepted')
+            design_request = proposal.request
+
+            # Designer can raise a dispute if the project is active or delivered
+            if design_request.status not in ["in_progress", "delivered"]:
+                return Response(
+                    {"error": "You can only dispute active or delivered projects."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the project as disputed for admin intervention
+            design_request.status = "disputed"
+            design_request.save()
+
+            return Response({
+                "message": "Dispute raised successfully. The admin will review the project and contact both parties."
+            }, status=status.HTTP_200_OK)
+
+        except Proposal.DoesNotExist:
+            return Response({"error": "You are not the assigned designer for this project."}, status=status.HTTP_403_FORBIDDEN)
