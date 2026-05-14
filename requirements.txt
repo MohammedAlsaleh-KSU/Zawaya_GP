@@ -28,3 +28,9 @@ numpy
 
 # Tile catalog image downloader (optional — only needed to re-import tiles)
 icrawler
+
+#Railway hosting 
+gunicorn
+whitenoise
+dj-database-url
+mysqlclient
