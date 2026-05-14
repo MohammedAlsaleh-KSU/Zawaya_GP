@@ -23,6 +23,29 @@ from PIL import Image
 import io
 
 
+def _downscale_pil_image(im: Image.Image, max_side: int) -> Image.Image:
+    """Resize so longest edge is at most max_side (keeps aspect ratio)."""
+    im = im.convert("RGB")
+    w, h = im.size
+    if max(w, h) <= max_side:
+        return im
+    scale = max_side / float(max(w, h))
+    nw, nh = int(w * scale), int(h * scale)
+    return im.resize((nw, nh), Image.Resampling.LANCZOS)
+
+
+def _prepare_room_image_for_gemini(raw_bytes: bytes, max_side: int = 1280) -> tuple[bytes, Image.Image]:
+    """
+    Camera photos are often 3000–4000px; Gemini is much faster on ~1k–1.3k edges.
+    Returns (jpeg_bytes, RGB PIL image) for both API steps.
+    """
+    im = Image.open(io.BytesIO(raw_bytes))
+    im = _downscale_pil_image(im, max_side)
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=87, optimize=True)
+    return buf.getvalue(), im
+
+
 # ── Tile Matching ─────────────────────────────────────────────────────────────
 
 class TileMatchView(APIView):
@@ -115,6 +138,9 @@ class TileMatchView(APIView):
         results = []
         for rank, match in enumerate(unique_matches, start=1):
             tile = match['tile']
+            supplier_label = tile.supplier
+            if getattr(tile, "vendor_id", None) and tile.vendor:
+                supplier_label = tile.vendor.company_name or supplier_label
             results.append({
                 'rank':       rank,
                 'similarity': match['similarity'],
@@ -124,7 +150,7 @@ class TileMatchView(APIView):
                     'category':  tile.category,
                     'color':     tile.color,
                     'price':     float(tile.price) if tile.price else None,
-                    'supplier':  tile.supplier,
+                    'supplier':  supplier_label,
                     'image_url': request.build_absolute_uri(tile.image.url) if tile.image else None,
                 }
             })
@@ -205,6 +231,11 @@ class GenerateRoomBundleView(APIView):
                     "category": item.category,
                     "price": float(item.price) if item.price is not None else None,
                     "image_url": request.build_absolute_uri(item.image.url) if item.image else None,
+                    "vendor_name": (
+                        item.vendor.company_name
+                        if getattr(item, "vendor_id", None) and item.vendor
+                        else None
+                    ),
                 }
                 for item in bundle
             ]
@@ -259,33 +290,38 @@ class GenerateRoomImageView(APIView):
 
         furniture_names = ", ".join([item.name for item in bundle])
 
-        # Read room image bytes once — reused in both Gemini calls
         room_image.seek(0)
-        room_bytes = room_image.read()
-        room_pil   = Image.open(io.BytesIO(room_bytes)).convert('RGB')
+        raw_room_bytes = room_image.read()
+        room_bytes, room_pil = _prepare_room_image_for_gemini(raw_room_bytes)
+
+        fast = str(request.data.get("fast", "")).lower() in ("1", "true", "yes", "on")
 
         # --- Call Gemini ---
         try:
             client = genai.Client(api_key=django_settings.GEMINI_API_KEY)
 
-            # ── STEP 1: Ask Gemini to describe the room in precise visual detail ──
-            # We use the fast text model (no image output needed here).
-            # This description becomes a hard anchor for step 2 so the generative
-            # model knows exactly what architectural elements must be preserved.
-            desc_resp = client.models.generate_content(
-                model='gemini-2.5-flash',
-                contents=[
-                    types.Part.from_bytes(data=room_bytes, mime_type='image/jpeg'),
-                    (
-                        "Describe this empty room in precise visual detail for a 3D artist who must "
-                        "recreate it exactly. Cover: wall materials/colors/textures, floor type/color/grain, "
-                        "ceiling height/finish/lighting fixtures, window size/position/frame style, "
-                        "exact camera angle and height, perspective distortion, and ambient light direction. "
-                        "Be as specific as possible. Output only the description, no commentary."
-                    )
-                ]
-            )
-            room_description = desc_resp.text.strip()
+            # STEP 1 (optional): Room caption anchors the image model. Skipping saves
+            # one round trip (~few–30s) but can loosen architecture preservation.
+            if fast:
+                room_description = (
+                    "Use the first attached image as the only source of truth for this room. "
+                    "Preserve walls, floor, ceiling, windows, camera angle, and lighting exactly."
+                )
+            else:
+                desc_resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[
+                        types.Part.from_bytes(data=room_bytes, mime_type="image/jpeg"),
+                        (
+                            "Describe this empty room in precise visual detail for a 3D artist who must "
+                            "recreate it exactly. Cover: wall materials/colors/textures, floor type/color/grain, "
+                            "ceiling height/finish/lighting fixtures, window size/position/frame style, "
+                            "exact camera angle and height, perspective distortion, and ambient light direction. "
+                            "Be as specific as possible. Output only the description, no commentary."
+                        ),
+                    ],
+                )
+                room_description = desc_resp.text.strip()
 
             # ── STEP 2: Generate staged room using description + room image + products ──
             contents = []
@@ -324,7 +360,8 @@ class GenerateRoomImageView(APIView):
                 if item.image:
                     try:
                         contents.append(f"Furniture item — {item.name} ({item.category}):")
-                        contents.append(Image.open(item.image.path))
+                        ref = Image.open(item.image.path)
+                        contents.append(_downscale_pil_image(ref, 768))
                     except Exception:
                         pass
 
@@ -399,12 +436,23 @@ class GenerateRoomImageView(APIView):
                     'category': item.category,
                     'price': float(item.price) if item.price is not None else None,
                     'image_url': request.build_absolute_uri(item.image.url) if item.image else None,
+                    'vendor_name': (
+                        item.vendor.company_name
+                        if getattr(item, 'vendor_id', None) and item.vendor
+                        else None
+                    ),
                 }
                 for item in bundle
             ]
         }, status=status.HTTP_200_OK)
 
 
+#==================== Make My Design ====================
+
+
+#______________________Customer______________________
+
+# Customer - Create Request
 class CreateDesignRequestView(generics.CreateAPIView):
     queryset = DesignRequest.objects.all()
     serializer_class = DesignRequestSerializer
@@ -416,17 +464,8 @@ class CreateDesignRequestView(generics.CreateAPIView):
         serializer.save(customer=customer_profile)
 
 
-class OpenRequestsListView(generics.ListAPIView):
-    serializer_class = DesignRequestSerializer
-    permission_classes = [permissions.IsAuthenticated, IsDesigner]
-
-    def get_queryset(self):
-        # Filter: Only show requests that are 'open' (waiting for proposals)
-        return DesignRequest.objects.filter(status='open').order_by('-created_at')
-
-
+# Customer - My Requests
 class MyRequestsListView(generics.ListAPIView):
-    """List all design requests created by the logged-in customer, including their proposals."""
     serializer_class = DesignRequestSerializer
     permission_classes = [permissions.IsAuthenticated, IsCustomer]
 
@@ -435,32 +474,7 @@ class MyRequestsListView(generics.ListAPIView):
         return DesignRequest.objects.filter(customer=customer_profile).order_by('-created_at')
 
 
-class SubmitOfferView(generics.CreateAPIView):
-    queryset = Proposal.objects.all()
-    serializer_class = ProposalSerializer
-    permission_classes = [permissions.IsAuthenticated, IsDesigner]
-
-    def perform_create(self, serializer):
-        designer_profile = Designer.objects.get(user=self.request.user)
-        design_request = serializer.validated_data["request"]
-
-        if design_request.status != "open":
-            raise ValidationError(
-                {"request": "This design request is no longer open for new proposals."}
-            )
-
-        if Proposal.objects.filter(
-            request=design_request,
-            designer=designer_profile,
-            status="pending",
-        ).exists():
-            raise ValidationError(
-                {"non_field_errors": ["You already have a pending proposal for this request."]}
-            )
-
-        serializer.save(designer=designer_profile)
-
-
+# Customer - Accept Offer
 class AcceptOfferView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsCustomer]
 
@@ -505,3 +519,209 @@ class AcceptOfferView(APIView):
             return Response({"error": "Proposal not found."}, status=status.HTTP_404_NOT_FOUND)
         except Customer.DoesNotExist:
             return Response({"error": "Only customers can accept offers."}, status=status.HTTP_400_BAD_REQUEST)
+
+# Customer - Approve Design
+class ApproveDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Ensure the project was delivered by the designer first
+            if design_request.status != "delivered":
+                return Response(
+                    {"error": "Design must be delivered by the designer first before approval."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the request as officially completed
+            design_request.status = "completed"
+            design_request.save()
+
+            return Response({"message": "Design approved and marked as completed!"}, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or you are not authorized."}, status=status.HTTP_404_NOT_FOUND)
+
+
+# Customer - Reject Design
+class RejectDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Ensure the design was delivered before it can be rejected
+            if design_request.status != "delivered":
+                return Response(
+                    {"error": "You can only reject designs that have been delivered."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Send the project back to the designer for revision
+            design_request.status = "in_progress"
+            design_request.save()
+
+            return Response({"message": "Design rejected. Project sent back to the designer for revision."}, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or unauthorized."}, status=status.HTTP_404_NOT_FOUND)
+
+
+# Customer - Raise Dispute
+class CustomerRaiseDisputeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCustomer]
+
+    def post(self, request, request_id):
+        try:
+            current_customer = Customer.objects.get(user=request.user)
+            design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
+
+            # Customer can raise a dispute if the project is active or delivered
+            if design_request.status not in ["in_progress", "delivered"]:
+                return Response(
+                    {"error": "You can only dispute active or delivered projects."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the project as disputed for admin intervention
+            design_request.status = "disputed"
+            design_request.save()
+
+            return Response({
+                "message": "Dispute raised successfully. The admin will review the project and contact both parties."
+            }, status=status.HTTP_200_OK)
+
+        except DesignRequest.DoesNotExist:
+            return Response({"error": "Design request not found or unauthorized."}, status=status.HTTP_404_NOT_FOUND)
+
+#______________________Designer______________________
+
+# Designer - Open Requests
+class OpenRequestsListView(generics.ListAPIView):
+    serializer_class = DesignRequestSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def get_queryset(self):
+        # Filter: Only show requests that are 'open' (waiting for proposals)
+        return DesignRequest.objects.filter(status='open').order_by('-created_at')
+
+
+
+# Designer - Submit Offer
+class SubmitOfferView(generics.CreateAPIView):
+    queryset = Proposal.objects.all()
+    serializer_class = ProposalSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def perform_create(self, serializer):
+        designer_profile = Designer.objects.get(user=self.request.user)
+        design_request = serializer.validated_data["request"]
+
+        if design_request.status != "open":
+            raise ValidationError(
+                {"request": "This design request is no longer open for new proposals."}
+            )
+
+        if Proposal.objects.filter(
+            request=design_request,
+            designer=designer_profile,
+            status="pending",
+        ).exists():
+            raise ValidationError(
+                {"non_field_errors": ["You already have a pending proposal for this request."]}
+            )
+
+        # Always persist contact fields: merge validated_data with raw JSON so a stale
+        # process or DRF edge case cannot omit them while MySQL still has NOT NULL columns.
+        initial = getattr(serializer, "initial_data", None) or {}
+        vd = serializer.validated_data
+        phone = (vd.get("contact_phone") or initial.get("contact_phone") or "").strip()
+        email = (vd.get("contact_email") or initial.get("contact_email") or "").strip()
+        if not phone:
+            raise ValidationError(
+                {"contact_phone": ["This field is required."]}
+            )
+        if not email:
+            raise ValidationError(
+                {"contact_email": ["This field is required."]}
+            )
+        serializer.save(
+            designer=designer_profile,
+            contact_phone=phone,
+            contact_email=email,
+        )
+
+
+# Designer - Deliver Design
+class DeliverDesignView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def post(self, request, request_id):
+        try:
+            current_designer = Designer.objects.get(user=request.user)
+            
+            # Ensure this designer owns the accepted proposal for this request
+            proposal = Proposal.objects.get(request_id=request_id, designer=current_designer, status='accepted')
+            design_request = proposal.request
+
+            # Project must be in progress to be delivered
+            if design_request.status != "in_progress":
+                return Response(
+                    {"error": "Design must be in progress to be delivered."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark as delivered waiting for customer approval
+            design_request.status = "delivered"
+            design_request.save()
+
+            return Response({"message": "Design marked as delivered! Waiting for customer approval."}, status=status.HTTP_200_OK)
+
+        except Proposal.DoesNotExist:
+            return Response({"error": "You are not the assigned designer for this design or proposal not found."}, status=status.HTTP_403_FORBIDDEN)
+
+# Designer - My Proposals
+class MyProposalsListView(generics.ListAPIView):
+    serializer_class = ProposalSerializer
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def get_queryset(self):
+        designer_profile = Designer.objects.get(user=self.request.user)
+        # Return all proposals ordered by newest first
+        return Proposal.objects.filter(designer=designer_profile).order_by('-created_at')
+
+
+# Designer - Raise Dispute
+class RaiseDisputeView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsDesigner]
+
+    def post(self, request, request_id):
+        try:
+            current_designer = Designer.objects.get(user=request.user)
+            
+            # Ensure this designer owns the accepted proposal for this request
+            proposal = Proposal.objects.get(request_id=request_id, designer=current_designer, status='accepted')
+            design_request = proposal.request
+
+            # Designer can raise a dispute if the project is active or delivered
+            if design_request.status not in ["in_progress", "delivered"]:
+                return Response(
+                    {"error": "You can only dispute active or delivered projects."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            # Mark the project as disputed for admin intervention
+            design_request.status = "disputed"
+            design_request.save()
+
+            return Response({
+                "message": "Dispute raised successfully. The admin will review the project and contact both parties."
+            }, status=status.HTTP_200_OK)
+
+        except Proposal.DoesNotExist:
+            return Response({"error": "You are not the assigned designer for this project."}, status=status.HTTP_403_FORBIDDEN)

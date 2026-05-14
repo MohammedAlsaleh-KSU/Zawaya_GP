@@ -27,3 +27,13 @@ media/
 
 # Test files
 test_room*.jpg
+
+# Tile similarity index (regenerate: python manage.py build_tile_index)
+tile_embeddings.npy
+tile_ids.npy
+tile_faiss.index
+
+# Full MySQL dumps — large; team imports locally. UTF-8 variant is for MySQL import
+# (original export is often UTF-16 and fails on import without conversion).
+capstone_db.sql
+capstone_db_utf8.sql

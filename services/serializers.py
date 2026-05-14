@@ -10,9 +10,14 @@ class ProposalSerializer(serializers.ModelSerializer):
         model = Proposal
         fields = [
             'id', 'request', 'designer_id', 'designer_username',
-            'price', 'expected_time', 'message', 'status',
+            'price', 'expected_time', 'message',
+            'contact_phone', 'contact_email', 'status',
         ]
         read_only_fields = ['id', 'status', 'designer_id', 'designer_username']
+        extra_kwargs = {
+            'contact_phone': {'required': True, 'trim_whitespace': True},
+            'contact_email': {'required': True, 'trim_whitespace': True},
+        }
 
     def get_designer_id(self, obj):
         return obj.designer.user_id if obj.designer else None

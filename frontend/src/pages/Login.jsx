@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Card from "../components/Card";
 import Input from "../components/Input";
 import Button from "../components/Button";
+import FurnitureOnboardingPanel from "../components/auth/FurnitureOnboardingPanel";
 import { getMe, loginUser } from "../api/auth";
 import { useAuth } from "../context/AuthContext";
 import { useNotification } from "../context/NotificationContext";
@@ -23,6 +24,7 @@ function Login() {
   function getRoleHome(role) {
     if (role === ROLES.DESIGNER) return "/make-my-design/designer";
     if (role === ROLES.CUSTOMER) return "/make-my-design/customer";
+    if (role === ROLES.VENDOR) return "/vendor";
     return "/";
   }
 
@@ -71,60 +73,78 @@ function Login() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-72px)] flex items-center justify-center px-4 py-10">
-      <div className="max-w-lg mx-auto w-full">
-        <Card>
-          <h1 className="text-2xl font-semibold tracking-tight">Login</h1>
-          <p className="mt-2 text-sm text-gray-500">
-            Enter your username and password to continue.
-          </p>
+    <div className="flex min-h-[calc(100dvh-5.5rem)] items-center justify-center px-4 py-10 lg:py-14">
+      <div className="grid w-full max-w-5xl grid-cols-1 items-stretch gap-10 lg:grid-cols-2 lg:gap-12">
+        <div className="order-1">
+          <FurnitureOnboardingPanel mode="login" />
+        </div>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Input
-              label="Username"
-              type="text"
-              value={username}
-              onChange={(e) => {
-                setUsername(e.target.value);
-                setErrors((prev) => ({ ...prev, username: "" }));
-              }}
-              placeholder="your_username"
-            />
-            {errors.username && (
-              <p className="text-sm text-red-600" role="alert">
-                {errors.username}
-              </p>
-            )}
+        <div className="order-2 flex items-center">
+          <Card className="w-full">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-heritage">
+              Log in
+            </h1>
+            <p className="mt-2 text-sm text-ink-muted">
+              Enter your username and password to continue.
+            </p>
 
-            <Input
-              label="Password"
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setErrors((prev) => ({ ...prev, password: "" }));
-              }}
-              placeholder="••••••••"
-            />
-            {errors.password && (
-              <p className="text-sm text-red-600" role="alert">
-                {errors.password}
-              </p>
-            )}
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+              <Input
+                label="Username"
+                type="text"
+                value={username}
+                onChange={(e) => {
+                  setUsername(e.target.value);
+                  setErrors((prev) => ({ ...prev, username: "" }));
+                }}
+                placeholder="your_username"
+              />
+              {errors.username && (
+                <p className="text-sm text-red-700" role="alert">
+                  {errors.username}
+                </p>
+              )}
 
-            {formMessage && (
-              <p className="text-sm text-red-700" role="alert">
-                {formMessage}
-              </p>
-            )}
+              <Input
+                label="Password"
+                type="password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setErrors((prev) => ({ ...prev, password: "" }));
+                }}
+                placeholder="••••••••"
+              />
+              {errors.password && (
+                <p className="text-sm text-red-700" role="alert">
+                  {errors.password}
+                </p>
+              )}
 
-            <div className="pt-2">
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Logging in..." : "Login"}
-              </Button>
-            </div>
-          </form>
-        </Card>
+              {formMessage && (
+                <p className="text-sm text-red-800" role="alert">
+                  {formMessage}
+                </p>
+              )}
+
+              <div className="pt-2">
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Logging in..." : "Login"}
+                </Button>
+              </div>
+            </form>
+
+            <p className="mt-6 text-center text-sm text-ink-muted">
+              New to Zawaya?{" "}
+              <Link
+                to="/signup"
+                className="font-semibold text-accent-dim underline decoration-accent/35 underline-offset-2 hover:text-heritage"
+              >
+                Create an account
+              </Link>
+            </p>
+          </Card>
+        </div>
       </div>
     </div>
   );

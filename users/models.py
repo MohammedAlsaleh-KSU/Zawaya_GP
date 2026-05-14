@@ -19,7 +19,7 @@ class Customer(models.Model):
 
 class Vendor(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, primary_key=True)
-    company_name = models.CharField(max_length=255)  
+    company_name = models.CharField(max_length=255, blank=True, default="")  
     
     def __str__(self):
         return self.company_name
@@ -50,5 +50,4 @@ def create_user_profile(sender, instance, created, **kwargs):
             Designer.objects.create(user=instance)
             
         elif instance.is_vendor:
-            # Create a profile in the Vendor table
-            Vendor.objects.create(user=instance)
+            Vendor.objects.create(user=instance, company_name="")

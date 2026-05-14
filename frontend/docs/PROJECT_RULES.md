@@ -364,11 +364,12 @@ Examples from requirements:
 
 ### 7.4 Design Styles
 
-Examples from requirements:
-
-- Modern
-- Saudi
-- Classic
+The product text may list broad style names (e.g. Modern, Saudi, Classic). The
+**Django `Theme` catalog and furniture import commands** in this project use
+**Modern**, **Classic**, and **Neo Classic** as theme values. The frontend
+sends these exact names to the API so filters match the database. If “Saudi” is
+required as a first-class theme, the backend would need a matching `Theme` row
+and catalog data; until then, align the UI with the themes that exist in the DB.
 
 ### 7.5 Budget Logic
 

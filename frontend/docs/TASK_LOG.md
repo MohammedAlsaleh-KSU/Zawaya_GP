@@ -201,3 +201,101 @@ UX polish — Navbar entry point and notification stability (post Phase 4)
 Status: DONE
 What was done: - New request only from customer dashboard removed duplicate navbar link - NotificationContext useCallback useMemo so load effects do not loop on toast updates
 Files: - src/components/Navbar.jsx - src/context/NotificationContext.jsx
+
+---
+
+## Phase 5 — AI Tile Matching UI
+
+29 - Task: Build tile image upload component with drag-and-drop or file picker and validation
+Status: DONE
+What was done: - TileImageUpload with drag-drop click zone and hidden file input - validateImageFile errors shown inline
+Files: - src/components/tile/TileImageUpload.jsx
+
+30 - Task: Build image preview screen before submission
+Status: DONE
+What was done: - TileImagePreview with object URL lifecycle and Find similar / Choose different actions
+Files: - src/components/tile/TileImagePreview.jsx - src/pages/TileMatching.jsx
+
+31 - Task: Implement loading state UI during tile analysis process
+Status: DONE
+What was done: - TileAnalysisLoading spinner and status text during POST tile-match
+Files: - src/components/tile/TileAnalysisLoading.jsx - src/pages/TileMatching.jsx
+
+32 - Task: Build results grid to display matched tiles with ranking order
+Status: DONE
+What was done: - TileResultsGrid cards with rank similarity thumbnail and name from API results order
+Files: - src/components/tile/TileResultsGrid.jsx
+
+33 - Task: Build tile detail view to display product information (price, supplier, availability)
+Status: DONE
+What was done: - TileDetailModal with optional availability note supplier stock API omits availability field
+Files: - src/components/tile/TileDetailModal.jsx
+
+34 - Task: Implement error handling for upload, analysis failure, and no-match scenarios
+Status: DONE
+What was done: - Client validation getApiErrorMessage toasts retry banner empty results notice
+Files: - src/pages/TileMatching.jsx - src/utils/apiErrors.js
+
+35 - Task: Add frontend unit tests for tile matching components
+Status: DONE
+What was done: - Vitest jsdom RTL tests for TileResultsGrid TileDetailModal TileMatching mocked tileMatch
+Files: - vitest.config.js - src/test/setup.js - package.json - eslint.config.js - src/components/tile/TileResultsGrid.test.jsx - src/components/tile/TileDetailModal.test.jsx - src/pages/TileMatching.test.jsx
+
+---
+
+Integration — AI tile match API wiring
+Status: DONE
+What was done: - tileMatch POST multipart services tile-match FormData image aligned with Django TileMatchView
+Files: - src/api/ai.js
+
+---
+
+## Phase 6 — Smart Furniture Suggestions UI
+
+36 - Task: Build preferences step UI (room type, style, budget inputs)
+Status: DONE
+What was done: - Selects for room type and backend Theme names Modern Classic Neo Classic budget input note on Living Room bundle behavior
+Files: - src/pages/FurnitureSuggestions.jsx
+
+37 - Task: Build generation view to display AI-generated room image
+Status: DONE
+What was done: - POST ai-furniture generate multipart shows generated_image_url loading state Start over
+Files: - src/pages/FurnitureSuggestions.jsx - src/components/furniture/FurnitureGeneratingLoading.jsx - src/api/ai.js
+
+38 - Task: Build furniture list UI and interaction for viewing item details
+Status: DONE
+What was done: - FurnitureItemCard grid furniture_placed text FurnitureItemDetailModal for selected_items shape from API
+Files: - src/components/furniture/FurnitureItemCard.jsx - src/components/furniture/FurnitureItemDetailModal.jsx - src/pages/FurnitureSuggestions.jsx
+
+39 - Task: Implement error handling for generation failures and invalid inputs
+Status: DONE
+What was done: - Client validation field errors getApiErrorMessage retry toast empty selected_items warning
+Files: - src/pages/FurnitureSuggestions.jsx
+
+---
+
+UX — Navbar room ideas
+Status: DONE
+What was done: - Authenticated nav link Room ideas to furniture-suggestions
+Files: - src/components/Navbar.jsx
+
+---
+
+Tests — Furniture suggestions page
+Status: DONE
+What was done: - FurnitureSuggestions.test.jsx mocked generateRoomImage
+Files: - src/pages/FurnitureSuggestions.test.jsx
+
+---
+
+Components — Room upload flow
+Status: DONE
+What was done: - RoomPhotoUpload RoomPhotoPreview under components furniture
+Files: - src/components/furniture/RoomPhotoUpload.jsx - src/components/furniture/RoomPhotoPreview.jsx
+
+---
+
+UX / polish — Home landing, auth UX, dependencies (post review)
+Status: DONE
+What was done: - Home page with product CTAs by auth and role - axios 401 interceptor clears session and redirects when token invalid - removed unused TestApi page - uninstalled i18next and react-i18next - PROJECT_RULES 7.4 aligned with DB theme names - Home.test.jsx
+Files: - src/pages/Home.jsx - src/api/axios.js - frontend/docs/PROJECT_RULES.md - src/pages/Home.test.jsx - package.json

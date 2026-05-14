@@ -15,6 +15,7 @@ import Profile from "./pages/Profile";
 import MakeMyDesignRequest from "./pages/MakeMyDesignRequest";
 import CustomerDashboard from "./pages/CustomerDashboard";
 import DesignerDashboard from "./pages/DesignerDashboard";
+import VendorDashboard from "./pages/VendorDashboard";
 
 import TileMatching from "./pages/TileMatching";
 import FurnitureSuggestions from "./pages/FurnitureSuggestions";
@@ -35,11 +36,16 @@ function App() {
 
               <Route element={<ProtectedRoute />}>
                 <Route path="/profile" element={<Profile />} />
-                <Route path="/tile-matching" element={<TileMatching />} />
+
                 <Route
-                  path="/furniture-suggestions"
-                  element={<FurnitureSuggestions />}
-                />
+                  element={<RoleRoute allow={[ROLES.CUSTOMER, ROLES.DESIGNER]} />}
+                >
+                  <Route path="/tile-matching" element={<TileMatching />} />
+                  <Route
+                    path="/furniture-suggestions"
+                    element={<FurnitureSuggestions />}
+                  />
+                </Route>
 
                 <Route element={<RoleRoute allow={[ROLES.CUSTOMER]} />}>
                   <Route
@@ -57,6 +63,10 @@ function App() {
                     path="/make-my-design/designer"
                     element={<DesignerDashboard />}
                   />
+                </Route>
+
+                <Route element={<RoleRoute allow={[ROLES.VENDOR]} />}>
+                  <Route path="/vendor" element={<VendorDashboard />} />
                 </Route>
               </Route>
             </Routes>

@@ -1,5 +1,5 @@
 from django.db import models
-from users.models import Customer, Designer
+from users.models import Customer, Designer, Vendor
 from products.models import Product, UploadedImage
 
 from django.db.models.signals import post_save
@@ -19,10 +19,13 @@ class DesignRequest(models.Model):
 class Proposal(models.Model):
     request = models.ForeignKey(DesignRequest, on_delete=models.CASCADE, related_name='proposals')
     designer = models.ForeignKey(Designer, on_delete=models.CASCADE)
-    
+
     price = models.DecimalField(max_digits=12, decimal_places=2)
     expected_time = models.CharField(max_length=100) # "string" in ERD
     message = models.TextField()
+    # How the customer can reach this designer after reviewing the offer
+    contact_phone = models.CharField(max_length=32, blank=True, default='')
+    contact_email = models.EmailField(blank=True, default='')
     status = models.CharField(max_length=50, default='pending')
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -71,6 +74,13 @@ class RoomType(models.Model):
         return self.name
 
 class FurnitureItem(models.Model):
+    vendor = models.ForeignKey(
+        Vendor,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='furniture_items',
+    )
     name = models.CharField(max_length=255)
     category = models.CharField(max_length=100)
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -90,6 +100,13 @@ class TileProduct(models.Model):
     We store it as binary so we can rebuild the FAISS index
     at startup without re-running the model every time.
     """
+    vendor = models.ForeignKey(
+        Vendor,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tile_products',
+    )
     name       = models.CharField(max_length=255)
     supplier   = models.CharField(max_length=255, blank=True, default='')
     category   = models.CharField(max_length=100, blank=True, default='')

@@ -9,10 +9,16 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True)
+    company_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=255,
+    )
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'password', 'is_customer', 'is_designer', 'is_vendor']
+        fields = [
+            'username', 'email', 'password', 'is_customer', 'is_designer',
+            'is_vendor', 'company_name',
+        ]
 
     # --- Added Validation Logic ---
     def validate(self, data):
@@ -29,19 +35,30 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Registration failed: You must choose a role (Customer, Designer, or Vendor)."
             )
-            
+
+        if is_vendor and not (data.get('company_name') or '').strip():
+            raise serializers.ValidationError(
+                {'company_name': 'Company name is required for vendor accounts.'}
+            )
+
         return data
 
     def create(self, validated_data):
-        # We use create_user to handle password hashing automatically
-        user = User.objects.create_user(
-            username=validated_data['username'],
-            email=validated_data.get('email', ''),
-            password=validated_data['password'],
-            is_customer=validated_data.get('is_customer', False),
-            is_designer=validated_data.get('is_designer', False),
-            is_vendor=validated_data.get('is_vendor', False),
-        )
+        company_name = (validated_data.pop('company_name', None) or '').strip()
+        is_vendor = validated_data.get('is_vendor', False)
+        with transaction.atomic():
+            user = User.objects.create_user(
+                username=validated_data['username'],
+                email=validated_data.get('email', ''),
+                password=validated_data['password'],
+                is_customer=validated_data.get('is_customer', False),
+                is_designer=validated_data.get('is_designer', False),
+                is_vendor=is_vendor,
+            )
+            if is_vendor:
+                Vendor.objects.filter(user=user).update(
+                    company_name=company_name or user.username,
+                )
         return user
 
 

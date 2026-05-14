@@ -1,1 +1,65 @@
 @import "tailwindcss";
+
+/* Inspired by heritage / place-making sites (e.g. Diriyah careers): deep earth greens, warm sand, refined gold. */
+@theme {
+  --color-heritage: #101c17;
+  --color-heritage-mid: #1a2e26;
+  --color-heritage-light: #243d32;
+  --color-sand: #f0e8dc;
+  --color-sand-deep: #e3d9c9;
+  --color-parchment: #faf6ef;
+  --color-ink: #141210;
+  --color-ink-muted: #5c554a;
+  --color-accent: #c4a574;
+  --color-accent-hover: #d4b896;
+  --color-accent-dim: #8a6f4a;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Playfair Display", ui-serif, Georgia, serif;
+}
+
+@layer base {
+  body {
+    @apply bg-sand text-ink font-sans antialiased;
+  }
+}
+
+@layer utilities {
+  @keyframes onboarding-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-7px);
+    }
+  }
+
+  .animate-onboarding-float {
+    animation: onboarding-float 5.5s ease-in-out infinite;
+  }
+
+  .animate-onboarding-float-delayed {
+    animation: onboarding-float 6s ease-in-out infinite;
+    animation-delay: 1.8s;
+  }
+
+  .animate-onboarding-float-delayed-2 {
+    animation: onboarding-float 6.5s ease-in-out infinite;
+    animation-delay: 3.2s;
+  }
+
+  @keyframes onboarding-fade {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-onboarding-fade {
+    animation: onboarding-fade 0.55s ease-out;
+  }
+}

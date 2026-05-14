@@ -1,49 +1,54 @@
 """
-Tile Similarity Engine — DINOv2 + FAISS
+Tile Similarity Engine — DINOv2 + NumPy top-k search
 
-HOW IT WORKS:
-─────────────
-DINOv2 is a self-supervised vision model from Meta trained on 142M images.
-It converts any image into a 768-number "fingerprint" (embedding) that captures
-color, texture, pattern, and shape — without ever needing tile-specific training.
-
-FAISS (Facebook AI Similarity Search) stores all those fingerprints and finds
-the closest ones to a query in milliseconds, even across millions of images.
+DINOv2 turns each image into a 768-dim embedding. Catalog vectors are L2-normalized
+so cosine similarity equals the dot product. We use NumPy for nearest-neighbor search
+instead of FAISS to avoid loading a second OpenMP runtime (libomp): PyTorch and
+faiss-cpu each ship libomp on macOS, which triggers a fatal abort in OpenMP when
+both are loaded (see __kmp_register_library_startup).
 
 FLOW:
-  1. build_index()    — run once whenever tile catalog changes
-     - Load all TileProduct images
-     - Pass each through DINOv2 → 768-dim embedding
-     - Save embedding back to DB (BinaryField)
-     - Build FAISS index in memory (and cache to disk)
-
-  2. search(image_bytes, k=10)  — called per user request
-     - Pass user's photo through DINOv2 → embedding
-     - FAISS returns k nearest tile IDs + distances
-     - Convert distances to similarity % (0–100)
-     - Return ranked list of TileProduct records
+  1. build_index() — run whenever the tile catalog changes (management command).
+  2. search(image_bytes, k=10) — embed query, dot-product against catalog, top-k.
 """
 
 import os
 import io
 import numpy as np
-import faiss
 import torch
 from PIL import Image as PILImage
 from transformers import AutoImageProcessor, AutoModel
 from django.conf import settings
 
+# Single-thread PyTorch + BLAS — fewer surprises with Django's dev autoreloader on macOS.
+torch.set_num_threads(1)
+try:
+    torch.set_num_interop_threads(1)
+except RuntimeError:
+    pass
+
 # ── Model config ──────────────────────────────────────────────────────────────
-DINOV2_MODEL  = 'facebook/dinov2-base'   # 768-dim, ~330MB download, best accuracy
+DINOV2_MODEL  = 'facebook/dinov2-base'
 EMBEDDING_DIM = 768
-FAISS_INDEX_PATH = os.path.join(settings.BASE_DIR, 'tile_faiss.index')
-TILE_IDS_PATH    = os.path.join(settings.BASE_DIR, 'tile_ids.npy')
+TILE_EMBEDDINGS_PATH = os.path.join(settings.BASE_DIR, 'tile_embeddings.npy')
+TILE_IDS_PATH = os.path.join(settings.BASE_DIR, 'tile_ids.npy')
+# Legacy FAISS file — not loaded at runtime (OpenMP conflict with PyTorch).
+LEGACY_FAISS_PATH = os.path.join(settings.BASE_DIR, 'tile_faiss.index')
 
 # Singleton — loaded once per process
 _processor = None
-_model     = None
-_index     = None
-_tile_ids  = None   # numpy array mapping FAISS position → TileProduct.id
+_model = None
+_embeddings = None  # (N, EMBEDDING_DIM) float32, row L2-normalized
+_tile_ids = None     # (N,) int — row i corresponds to TileProduct id _tile_ids[i]
+
+
+def _normalize_l2_rows(matrix: np.ndarray) -> np.ndarray:
+    """L2-normalize each row in-place (same effect as faiss.normalize_L2)."""
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    np.maximum(norms, 1e-12, out=norms)
+    matrix = matrix.astype(np.float32, copy=False)
+    matrix /= norms
+    return matrix
 
 
 def _load_model():
@@ -51,46 +56,91 @@ def _load_model():
     if _processor is None:
         print('[TileEngine] Loading DINOv2 model...')
         _processor = AutoImageProcessor.from_pretrained(DINOV2_MODEL)
-        _model     = AutoModel.from_pretrained(DINOV2_MODEL)
+        _model = AutoModel.from_pretrained(DINOV2_MODEL)
         _model.eval()
+        _model.to(torch.device('cpu'))
         print('[TileEngine] DINOv2 ready.')
 
 
 def embed_image(image_bytes: bytes) -> np.ndarray:
-    """
-    Run one image through DINOv2 and return its 768-dim embedding (float32).
-    This is the "fingerprint" of the image.
-    """
+    """Run one image through DINOv2; return 768-dim float32 embedding."""
     _load_model()
     pil_img = PILImage.open(io.BytesIO(image_bytes)).convert('RGB')
-    inputs  = _processor(images=pil_img, return_tensors='pt')
+    inputs = _processor(images=pil_img, return_tensors='pt')
+    inputs = {k: v.to('cpu') for k, v in inputs.items()}
     with torch.no_grad():
         outputs = _model(**inputs)
-    # Use the [CLS] token — the global image representation
-    embedding = outputs.last_hidden_state[:, 0, :].squeeze().numpy()
+    embedding = (
+        outputs.last_hidden_state[:, 0, :].squeeze().detach().cpu().float().numpy()
+    )
     return embedding.astype(np.float32)
+
+
+def _migrate_embeddings_from_db() -> bool:
+    """
+    Build tile_embeddings.npy from DB bytes + existing tile_ids.npy.
+    Avoids importing FAISS (OpenMP) and avoids re-running DINOv2.
+    """
+    from services.models import TileProduct
+
+    if not os.path.exists(TILE_IDS_PATH):
+        return False
+    ids = np.load(TILE_IDS_PATH)
+    rows = []
+    for tid in ids.tolist():
+        try:
+            tile = TileProduct.objects.get(id=int(tid))
+        except TileProduct.DoesNotExist:
+            return False
+        if not tile.embedding:
+            return False
+        vec = np.frombuffer(tile.embedding, dtype=np.float32)
+        if vec.size != EMBEDDING_DIM:
+            return False
+        rows.append(vec)
+    matrix = np.stack(rows).astype(np.float32)
+    _normalize_l2_rows(matrix)
+    np.save(TILE_EMBEDDINGS_PATH, matrix)
+    print(f'[TileEngine] Wrote {TILE_EMBEDDINGS_PATH} from DB ({matrix.shape[0]} tiles).')
+    return True
 
 
 def load_index():
     """
-    Load the FAISS index and tile ID mapping from disk into memory.
-    Called once at startup (or after build_index).
-    Returns True if loaded, False if index doesn't exist yet.
+    Load catalog embeddings and tile IDs from disk.
+    If only legacy FAISS + tile_ids exist, try one-time migration from DB embeddings.
     """
-    global _index, _tile_ids
-    if os.path.exists(FAISS_INDEX_PATH) and os.path.exists(TILE_IDS_PATH):
-        _index    = faiss.read_index(FAISS_INDEX_PATH)
+    global _embeddings, _tile_ids
+
+    if os.path.exists(TILE_EMBEDDINGS_PATH) and os.path.exists(TILE_IDS_PATH):
+        _embeddings = np.load(TILE_EMBEDDINGS_PATH)
         _tile_ids = np.load(TILE_IDS_PATH)
-        print(f'[TileEngine] FAISS index loaded — {_index.ntotal} tiles.')
+        print(f'[TileEngine] Tile embedding matrix loaded — {_embeddings.shape[0]} tiles.')
         return True
+
+    if os.path.exists(TILE_IDS_PATH) and not os.path.exists(TILE_EMBEDDINGS_PATH):
+        if _migrate_embeddings_from_db():
+            _embeddings = np.load(TILE_EMBEDDINGS_PATH)
+            _tile_ids = np.load(TILE_IDS_PATH)
+            return True
+        print(
+            '[TileEngine] Missing tile_embeddings.npy. Run: '
+            'python manage.py build_tile_index'
+        )
+        if os.path.exists(LEGACY_FAISS_PATH):
+            print(
+                '[TileEngine] (Legacy tile_faiss.index is ignored at runtime due to '
+                'PyTorch + FAISS OpenMP conflict on macOS.)'
+            )
+        return False
+
     return False
 
 
 def build_index():
     """
-    Embed all TileProduct images and rebuild the FAISS index.
-    Saves the index to disk and stores embeddings in the DB.
-    Run this via the management command: python manage.py build_tile_index
+    Embed all TileProduct images and save NumPy catalog + tile IDs.
+    Run: python manage.py build_tile_index
     """
     from services.models import TileProduct
 
@@ -104,7 +154,7 @@ def build_index():
     print(f'[TileEngine] Embedding {len(tiles)} tiles...')
 
     embeddings = []
-    valid_ids  = []
+    valid_ids = []
 
     for i, tile in enumerate(tiles):
         try:
@@ -112,7 +162,6 @@ def build_index():
             with open(img_path, 'rb') as f:
                 emb = embed_image(f.read())
 
-            # Save embedding to DB so we don't re-run model on restart
             tile.embedding = emb.tobytes()
             tile.save(update_fields=['embedding'])
 
@@ -127,70 +176,67 @@ def build_index():
         return
 
     matrix = np.stack(embeddings).astype(np.float32)
+    _normalize_l2_rows(matrix)
 
-    # Normalize for cosine similarity (inner product on unit vectors = cosine)
-    faiss.normalize_L2(matrix)
-
-    # IndexFlatIP = exact inner product search (cosine after normalization)
-    index = faiss.IndexFlatIP(EMBEDDING_DIM)
-    index.add(matrix)
-
-    faiss.write_index(index, FAISS_INDEX_PATH)
+    np.save(TILE_EMBEDDINGS_PATH, matrix)
     np.save(TILE_IDS_PATH, np.array(valid_ids))
 
-    global _index, _tile_ids
-    _index    = index
+    global _embeddings, _tile_ids
+    _embeddings = matrix
     _tile_ids = np.array(valid_ids)
 
-    print(f'[TileEngine] Index built — {index.ntotal} tiles. Saved to disk.')
+    if os.path.exists(LEGACY_FAISS_PATH):
+        try:
+            os.remove(LEGACY_FAISS_PATH)
+            print('[TileEngine] Removed legacy tile_faiss.index (unused).')
+        except OSError:
+            pass
+
+    print(f'[TileEngine] Index built — {matrix.shape[0]} tiles. Saved to disk.')
 
 
 def search(image_bytes: bytes, k: int = 10):
     """
-    Find the top-k most similar tiles to the uploaded image.
-
-    Returns a list of dicts:
-      [
-        {
-          'tile_id':    <int>,
-          'similarity': <float 0-100>,   # e.g. 92.4
-          'tile':       <TileProduct>,
-        },
-        ...
-      ]
+    Top-k most similar tiles by cosine similarity (returns similarity 0–100).
     """
-    global _index, _tile_ids
+    global _embeddings, _tile_ids
 
-    if _index is None:
+    if _embeddings is None:
         if not load_index():
             raise RuntimeError(
                 'Tile index not built yet. Run: python manage.py build_tile_index'
             )
 
-    if _index.ntotal == 0:
+    n = _embeddings.shape[0]
+    if n == 0:
         raise RuntimeError('Tile index is empty.')
 
-    # Embed the query image
-    query_emb = embed_image(image_bytes).reshape(1, -1)
-    faiss.normalize_L2(query_emb)
+    query_emb = embed_image(image_bytes).astype(np.float32).reshape(-1)
+    qn = query_emb / max(float(np.linalg.norm(query_emb)), 1e-12)
+    sims = _embeddings @ qn
 
-    # Search — returns cosine similarities (0 to 1) and positions
-    k_actual = min(k, _index.ntotal)
-    scores, positions = _index.search(query_emb, k_actual)
+    k_actual = min(k, n)
+    if k_actual <= 0:
+        return []
+
+    if k_actual >= n:
+        order = np.argsort(-sims)
+    else:
+        part = np.argpartition(-sims, k_actual - 1)[:k_actual]
+        order = part[np.argsort(-sims[part])]
 
     from services.models import TileProduct
     results = []
-    for score, pos in zip(scores[0], positions[0]):
-        if pos < 0:
-            continue
-        tile_id    = int(_tile_ids[pos])
-        similarity = round(float(score) * 100, 1)   # 0–100 %
+    for pos in order[:k_actual]:
+        pos = int(pos)
+        tile_id = int(_tile_ids[pos])
+        similarity = round(float(sims[pos]) * 100, 1)
         try:
             tile = TileProduct.objects.get(id=tile_id)
             results.append({
-                'tile_id':    tile_id,
+                'tile_id': tile_id,
                 'similarity': similarity,
-                'tile':       tile,
+                'tile': tile,
             })
         except TileProduct.DoesNotExist:
             continue
