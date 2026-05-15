@@ -160,88 +160,171 @@ class TileMatchView(APIView):
 
 class GenerateRoomBundleView(APIView):
     """
-    API View to generate an AI prompt and intelligently select matching furniture bundles.
+    GET /api/services/ai-furniture/bundle/
+    Params: theme, room_type, budget (SAR)
+
+    Picks 1 sofa, 1 chair, 1 large table, 1 small table,
+    1 cabinet, 1 bookshelf, 1 carpet — all chosen near the budget target.
+    Then runs a Gemini vibe-check: if any item clashes aesthetically,
+    only that item is reselected (up to 3 rounds). Returns the final bundle.
     """
     permission_classes = [permissions.AllowAny]
+
+    # Budget allocation per slot (must sum to 1.0)
+    BUDGET_SPLITS = {
+        'sofa':        0.30,
+        'chair':       0.12,
+        'large_table': 0.18,
+        'small_table': 0.08,
+        'cabinet':     0.12,
+        'bookshelf':   0.10,
+        'carpet':      0.10,
+    }
+
+    def _pick_near_budget(self, queryset, target_price, n=3):
+        """Return one item whose price is closest to target_price."""
+        items = list(queryset.filter(price__isnull=False))
+        if not items:
+            items = list(queryset)
+        if not items:
+            return None
+        items.sort(key=lambda x: abs(float(x.price or 0) - target_price))
+        return random.choice(items[:max(1, min(n, len(items)))])
+
+    def _vibe_check(self, bundle, theme):
+        """
+        Send all bundle item images to Gemini.
+        Returns (passed: bool, mismatched_slots: list[str])
+        """
+        try:
+            client = genai.Client(api_key=django_settings.GEMINI_API_KEY)
+            parts = []
+            slot_order = []
+            for slot, item in bundle.items():
+                if item and item.image:
+                    try:
+                        with open(item.image.path, 'rb') as f:
+                            img_bytes = f.read()
+                        parts.append(types.Part.from_bytes(data=img_bytes, mime_type='image/jpeg'))
+                        parts.append(types.Part.from_text(text=f'[{slot}]'))
+                        slot_order.append(slot)
+                    except Exception:
+                        pass
+
+            if not parts:
+                return True, []
+
+            parts.append(types.Part.from_text(text=(
+                f"These are {len(slot_order)} furniture items meant to form a cohesive {theme}-style living room bundle. "
+                f"Each image is labelled with its slot name in brackets. "
+                f"Do they all match aesthetically as a set? "
+                f"Reply ONLY with valid JSON, no markdown: "
+                f'{{\"passes\": true or false, \"mismatched\": [\"slot_name\", ...]}} '
+                f"where mismatched contains slot names (from {slot_order}) that clash with the overall style. "
+                f"If all match, mismatched must be an empty list."
+            )))
+
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=[{'role': 'user', 'parts': parts}]
+            )
+
+            import json, re
+            text = response.text.strip()
+            match = re.search(r'\{.*\}', text, re.DOTALL)
+            if match:
+                result = json.loads(match.group())
+                passes = result.get('passes', True)
+                mismatched = result.get('mismatched', [])
+                return passes, mismatched
+        except Exception as e:
+            print(f'[VibeCheck] Error: {e}')
+        return True, []
 
     def get(self, request, *args, **kwargs):
         theme     = request.query_params.get('theme', 'Modern')
         room_type = request.query_params.get('room_type', 'Living Room')
-        budget    = request.query_params.get('budget', None)  # total SAR budget
-
-        # Budget split for a 3-piece living room bundle:
-        #   Sofa    → up to 60% of total budget
-        #   Cabinet → up to 25%
-        #   Table   → up to 20%
-        sofa_limit    = float(budget) * 0.60 if budget else None
-        cabinet_limit = float(budget) * 0.25 if budget else None
-        table_limit   = float(budget) * 0.20 if budget else None
+        budget    = float(request.query_params.get('budget', 5000))
 
         base_qs = FurnitureItem.objects.filter(
             themes__name=theme,
             room_types__name=room_type
         )
 
-        bundle = []
+        def pick(category_filter, slot):
+            qs = base_qs.filter(**category_filter)
+            target = budget * self.BUDGET_SPLITS[slot]
+            return self._pick_near_budget(qs, target)
 
-        if room_type == 'Living Room':
-            # --- SOFA (anchor) ---
-            sofas = base_qs.filter(category='Sofas & armchairs')
-            if sofa_limit:
-                sofas = sofas.filter(price__lte=sofa_limit)
-            sofas = list(sofas)
-            anchor_item = random.choice(sofas) if sofas else None
-            if anchor_item:
-                bundle.append(anchor_item)
+        # ── Initial selection ────────────────────────────────────────────────
+        bundle = {
+            'sofa':        pick({'category': 'Sofas & armchairs'}, 'sofa'),
+            'chair':       pick({'category': 'Chairs'}, 'chair'),
+            'large_table': pick({'image__icontains': 'tables/large'}, 'large_table'),
+            'small_table': pick({'image__icontains': 'tables/small'}, 'small_table'),
+            'cabinet':     pick({'category': 'Cabinets & cupboards'}, 'cabinet'),
+            'bookshelf':   pick({'category': 'Bookshelves'}, 'bookshelf'),
+            'carpet':      pick({'category': 'Carpets'}, 'carpet'),
+        }
 
-            # --- CABINET / STORAGE ---
-            storage_qs = base_qs.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
-            if cabinet_limit:
-                storage_qs = storage_qs.filter(price__lte=cabinet_limit)
-            if storage_qs.exists():
-                bundle.append(random.choice(list(storage_qs)))
+        # ── Vibe-check loop (max 3 rounds) ───────────────────────────────────
+        vibe_rounds = 0
+        vibe_passed = False
+        for _ in range(3):
+            vibe_rounds += 1
+            passed, mismatched = self._vibe_check(bundle, theme)
+            if passed or not mismatched:
+                vibe_passed = True
+                break
+            # Reselect only the clashing slots
+            for slot in mismatched:
+                if slot not in bundle:
+                    continue
+                cat_map = {
+                    'sofa':        {'category': 'Sofas & armchairs'},
+                    'chair':       {'category': 'Chairs'},
+                    'large_table': {'image__icontains': 'tables/large'},
+                    'small_table': {'image__icontains': 'tables/small'},
+                    'cabinet':     {'category': 'Cabinets & cupboards'},
+                    'bookshelf':   {'category': 'Bookshelves'},
+                    'carpet':      {'category': 'Carpets'},
+                }
+                new_item = pick(cat_map[slot], slot)
+                if new_item:
+                    bundle[slot] = new_item
 
-            # --- TABLE / CHAIR ---
-            tables_qs = base_qs.filter(category__in=['Tables & desks', 'Chairs'])
-            if table_limit:
-                tables_qs = tables_qs.filter(price__lte=table_limit)
-            if tables_qs.exists():
-                bundle.append(random.choice(list(tables_qs)))
+        items = [v for v in bundle.values() if v]
+        total_price = sum(float(i.price) for i in items if i.price)
+        furniture_names = ', '.join(i.name for i in items)
 
-        total_price = sum(float(i.price) for i in bundle if i.price)
-        furniture_names = ", ".join([item.name for item in bundle])
         ai_prompt = (
             f"You are an interior design renderer. Transform this empty room into a {theme} styled {room_type.lower()}. "
             f"Place ONLY these exact furniture pieces: {furniture_names}. "
-            f"Do NOT add any other furniture, decorations, plants, rugs, curtains, artwork, or objects not listed. "
+            f"Do NOT add any other furniture, decorations, plants, artwork, or objects not listed. "
             f"Keep the room's original walls, floor, ceiling, windows, and lighting exactly as they are. "
             f"The result must look like a real photograph, not an illustration."
         )
 
-        response_data = {
-            "theme": theme,
-            "room_type": room_type,
-            "budget": float(budget) if budget else None,
-            "total_price": round(total_price, 2),
-            "ai_ready_prompt": ai_prompt,
-            "selected_items": [
+        return Response({
+            'theme':       theme,
+            'room_type':   room_type,
+            'budget':      budget,
+            'total_price': round(total_price, 2),
+            'vibe_check':  {'rounds': vibe_rounds, 'passed': vibe_passed},
+            'ai_ready_prompt': ai_prompt,
+            'selected_items': [
                 {
-                    "id": item.id,
-                    "name": item.name,
-                    "category": item.category,
-                    "price": float(item.price) if item.price is not None else None,
-                    "image_url": request.build_absolute_uri(item.image.url) if item.image else None,
-                    "vendor_name": (
-                        item.vendor.company_name
-                        if getattr(item, "vendor_id", None) and item.vendor
-                        else None
-                    ),
+                    'id':          item.id,
+                    'slot':        slot,
+                    'name':        item.name,
+                    'category':    item.category,
+                    'price':       float(item.price) if item.price else None,
+                    'image_url':   request.build_absolute_uri(item.image.url) if item.image else None,
+                    'vendor_name': item.vendor.company_name if getattr(item, 'vendor_id', None) and item.vendor else None,
                 }
-                for item in bundle
+                for slot, item in bundle.items() if item
             ]
-        }
-
-        return Response(response_data, status=status.HTTP_200_OK)
+        }, status=status.HTTP_200_OK)
 class GenerateRoomImageView(APIView):
     """
     Accepts an empty room image + theme/room_type, calls Gemini to stage it,
