@@ -73,7 +73,10 @@ class ProfileSerializer(serializers.ModelSerializer):
             'is_customer', 'is_designer', 'is_vendor',
             'experience', 'company_name',
         ]
-        read_only_fields = ['id', 'is_customer', 'is_designer', 'is_vendor']
+        read_only_fields = [
+            'id', 'username', 'email',
+            'is_customer', 'is_designer', 'is_vendor',
+        ]
 
     def validate(self, attrs):
         user = getattr(self, 'instance', None)
@@ -128,3 +131,32 @@ class ProfileSerializer(serializers.ModelSerializer):
                 )
 
         return instance
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
+    new_password_confirm = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate_current_password(self, value):
+        user = self.context['request'].user
+        if not user.check_password(value):
+            raise serializers.ValidationError('Your current password is incorrect.')
+        return value
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['new_password_confirm']:
+            raise serializers.ValidationError({
+                'new_password_confirm': 'New passwords do not match.',
+            })
+        if attrs['current_password'] == attrs['new_password']:
+            raise serializers.ValidationError({
+                'new_password': 'Choose a password different from your current one.',
+            })
+        return attrs
+
+    def save(self, **kwargs):
+        user = self.context['request'].user
+        user.set_password(self.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        return user

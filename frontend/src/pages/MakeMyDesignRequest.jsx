@@ -10,7 +10,7 @@ import {
   revokeImagePreviewUrl,
   validateImageFile,
 } from "../utils/imageUpload";
-import { getApiErrorMessage } from "../utils/apiErrors";
+import { COPY, friendlyDesignError } from "../components/design/copy";
 
 function MakeMyDesignRequest() {
   const navigate = useNavigate();
@@ -36,11 +36,11 @@ function MakeMyDesignRequest() {
   function validate() {
     const next = {};
     const trimmed = description.trim();
-    if (!trimmed) next.description = "Description is required.";
+    if (!trimmed) next.description = "Please describe what you’re looking for.";
 
     const budgetNum = Number(budget);
     if (budget === "" || Number.isNaN(budgetNum)) {
-      next.budget = "Budget is required and must be a number.";
+      next.budget = "Please enter your budget as a number.";
     } else if (budgetNum <= 0) {
       next.budget = "Budget must be greater than zero.";
     }
@@ -56,7 +56,7 @@ function MakeMyDesignRequest() {
     const nextErrors = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setFormMessage("Please fix the errors before submitting.");
+      setFormMessage(COPY.create.validation);
       return;
     }
 
@@ -69,10 +69,13 @@ function MakeMyDesignRequest() {
 
     try {
       await createRequest(formData);
-      success("Design request submitted successfully.");
+      success(COPY.create.success);
       navigate("/make-my-design/customer", { replace: true });
     } catch (err) {
-      const message = getApiErrorMessage(err, "Could not submit request.");
+      const message = friendlyDesignError(
+        err,
+        "We couldn’t post your request. Please try again.",
+      );
       setFormMessage(message);
       notifyError(message);
     } finally {
@@ -80,24 +83,27 @@ function MakeMyDesignRequest() {
     }
   }
 
+  const fileInputClass =
+    "block w-full text-sm text-ink-muted file:mr-4 file:rounded-sm file:border file:border-sand-deep file:bg-parchment file:px-4 file:py-2 file:text-sm file:font-semibold file:text-heritage hover:file:bg-sand-deep/40 transition-colors";
+
   return (
-    <div className="max-w-xl mx-auto space-y-6">
+    <div className="max-w-2xl mx-auto space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          New design request
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-heritage">
+          {COPY.create.title}
         </h1>
-        <p className="mt-2 text-sm text-gray-600">
-          Upload a sketch or reference photo, describe what you need, and set
-          your budget. Designers will be able to submit offers.
+        <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+          {COPY.create.subtitle}
         </p>
       </div>
 
       <Card>
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-1">
-            <label className="block text-sm font-medium text-gray-700">
-              Sketch or reference image
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="space-y-2">
+            <label className="block text-sm font-semibold text-heritage">
+              {COPY.create.sketchLabel}
             </label>
+            <p className="text-xs text-ink-muted">{COPY.create.sketchHint}</p>
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
@@ -106,17 +112,20 @@ function MakeMyDesignRequest() {
                 setFile(f);
                 setErrors((prev) => ({ ...prev, sketch: undefined }));
               }}
-              className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-md file:border file:border-gray-300 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-50"
+              className={fileInputClass}
             />
             {errors.sketch && (
-              <p className="text-sm text-red-600">{errors.sketch}</p>
+              <p className="text-sm text-red-700">{errors.sketch}</p>
             )}
             {previewUrl && (
-              <div className="mt-3 rounded-lg border border-gray-200 overflow-hidden bg-gray-50">
+              <div className="mt-4 rounded-sm border border-sand-deep/70 overflow-hidden bg-sand/30">
+                <p className="px-3 py-2 text-xs font-medium text-ink-muted border-b border-sand-deep/50">
+                  Preview
+                </p>
                 <img
                   src={previewUrl}
-                  alt="Preview"
-                  className="max-h-64 w-full object-contain"
+                  alt="Your sketch preview"
+                  className="max-h-72 w-full object-contain"
                 />
               </div>
             )}
@@ -124,44 +133,44 @@ function MakeMyDesignRequest() {
 
           <div>
             <Input
-              label="Description"
+              label={COPY.create.descriptionLabel}
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
                 setErrors((prev) => ({ ...prev, description: undefined }));
               }}
-              placeholder="What furniture or design do you need?"
+              placeholder={COPY.create.descriptionPlaceholder}
             />
             {errors.description && (
-              <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+              <p className="mt-1 text-sm text-red-700">{errors.description}</p>
             )}
           </div>
 
           <div>
             <Input
-              label="Budget"
+              label={COPY.create.budgetLabel}
               type="number"
               value={budget}
               onChange={(e) => {
                 setBudget(e.target.value);
                 setErrors((prev) => ({ ...prev, budget: undefined }));
               }}
-              placeholder="0.00"
+              placeholder={COPY.create.budgetPlaceholder}
             />
             {errors.budget && (
-              <p className="mt-1 text-sm text-red-600">{errors.budget}</p>
+              <p className="mt-1 text-sm text-red-700">{errors.budget}</p>
             )}
           </div>
 
           {formMessage && (
-            <p className="text-sm text-red-600" role="alert">
+            <p className="text-sm text-red-700 rounded-sm bg-red-50 border border-red-100 px-3 py-2" role="alert">
               {formMessage}
             </p>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3 pt-2">
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Submitting…" : "Submit request"}
+              {isSubmitting ? COPY.create.submitting : COPY.create.submit}
             </Button>
             <Button
               type="button"

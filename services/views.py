@@ -511,7 +511,7 @@ class AcceptOfferView(APIView):
                 id=proposal.id
             ).update(status="rejected")
 
-            # (Future task: Trigger Notifications here)
+            
 
             return Response({"message": "Offer accepted successfully! Project is now in progress."}, status=status.HTTP_200_OK)
 
@@ -572,6 +572,18 @@ class RejectDesignView(APIView):
             return Response({"error": "Design request not found or unauthorized."}, status=status.HTTP_404_NOT_FOUND)
 
 
+def _apply_dispute(design_request, message):
+    """Validate and persist dispute details on a design request."""
+    text = (message or "").strip()
+    if len(text) < 10:
+        raise ValidationError(
+            {"message": ["Please describe the problem in at least 10 characters."]}
+        )
+    design_request.dispute_message = text
+    design_request.status = "disputed"
+    design_request.save(update_fields=["dispute_message", "status"])
+
+
 # Customer - Raise Dispute
 class CustomerRaiseDisputeView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsCustomer]
@@ -581,16 +593,16 @@ class CustomerRaiseDisputeView(APIView):
             current_customer = Customer.objects.get(user=request.user)
             design_request = DesignRequest.objects.get(id=request_id, customer=current_customer)
 
-            # Customer can raise a dispute if the project is active or delivered
             if design_request.status not in ["in_progress", "delivered"]:
                 return Response(
                     {"error": "You can only dispute active or delivered projects."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Mark the project as disputed for admin intervention
-            design_request.status = "disputed"
-            design_request.save()
+            try:
+                _apply_dispute(design_request, request.data.get("message"))
+            except ValidationError as e:
+                return Response(e.detail, status=status.HTTP_400_BAD_REQUEST)
 
             return Response({
                 "message": "Dispute raised successfully. The admin will review the project and contact both parties."
@@ -708,16 +720,16 @@ class RaiseDisputeView(APIView):
             proposal = Proposal.objects.get(request_id=request_id, designer=current_designer, status='accepted')
             design_request = proposal.request
 
-            # Designer can raise a dispute if the project is active or delivered
             if design_request.status not in ["in_progress", "delivered"]:
                 return Response(
                     {"error": "You can only dispute active or delivered projects."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # Mark the project as disputed for admin intervention
-            design_request.status = "disputed"
-            design_request.save()
+            try:
+                _apply_dispute(design_request, request.data.get("message"))
+            except ValidationError as e:
+                return Response(e.detail, status=status.HTTP_400_BAD_REQUEST)
 
             return Response({
                 "message": "Dispute raised successfully. The admin will review the project and contact both parties."

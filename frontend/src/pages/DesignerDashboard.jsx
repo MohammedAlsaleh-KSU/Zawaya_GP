@@ -1,20 +1,51 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import Card from "../components/Card";
-import Input from "../components/Input";
 import Button from "../components/Button";
 import { getOpenRequests } from "../api/requests";
-import { submitOffer } from "../api/offers";
+import {
+  submitOffer,
+  getMyProposals,
+  deliverDesign,
+  raiseDesignerDispute,
+} from "../api/offers";
 import { useNotification } from "../context/NotificationContext";
 import { resolveMediaUrl } from "../utils/mediaUrl";
-import { getApiErrorMessage } from "../utils/apiErrors";
+import { partitionDesignerProposals } from "../utils/designStatus";
+import {
+  applyDesignFilters,
+  DEFAULT_DESIGN_FILTERS,
+  toAmount,
+} from "../utils/designFilters";
+import DesignTabBar from "../components/design/DesignTabBar";
+import OpenRequestCard from "../components/design/OpenRequestCard";
+import DesignerProjectCard from "../components/design/DesignerProjectCard";
+import SubmitOfferModal from "../components/design/SubmitOfferModal";
+import EmptyState from "../components/design/EmptyState";
+import LoadingState from "../components/design/LoadingState";
+import ConfirmModal from "../components/design/ConfirmModal";
+import DisputeModal from "../components/design/DisputeModal";
+import DesignListFilters from "../components/design/DesignListFilters";
+import CelebrationModal from "../components/design/CelebrationModal";
+import { useCelebration } from "../hooks/useCelebration";
+import { COPY, friendlyDesignError } from "../components/design/copy";
+
+const TAB_OPEN = "open";
+const TAB_MINE = "mine";
+const TAB_REJECTED = "rejected";
+const TAB_COMPLETED = "completed";
 
 function DesignerDashboard() {
   const { user } = useAuth();
   const { success, error: notifyError } = useNotification();
+  const [tab, setTab] = useState(TAB_OPEN);
+
   const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [proposals, setProposals] = useState([]);
+  const [loadingOpen, setLoadingOpen] = useState(true);
+  const [loadingMine, setLoadingMine] = useState(true);
+  const [errorOpen, setErrorOpen] = useState(null);
+  const [errorMine, setErrorMine] = useState(null);
+
   const [offerFor, setOfferFor] = useState(null);
   const [price, setPrice] = useState("");
   const [expectedTime, setExpectedTime] = useState("");
@@ -24,26 +55,87 @@ function DesignerDashboard() {
   const [formErrors, setFormErrors] = useState({});
   const [formMessage, setFormMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [busyKey, setBusyKey] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [disputeFor, setDisputeFor] = useState(null);
+  const [listFilters, setListFilters] = useState(DEFAULT_DESIGN_FILTERS);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const loadOpen = useCallback(async () => {
+    setLoadingOpen(true);
+    setErrorOpen(null);
     try {
       const { data } = await getOpenRequests();
       const list = Array.isArray(data) ? data : (data?.results ?? []);
       setRequests(list);
     } catch (err) {
-      const message = getApiErrorMessage(err, "Could not load open requests.");
-      setError(message);
+      const message = friendlyDesignError(err, COPY.designer.loadOpenError);
+      setErrorOpen(message);
       notifyError(message);
     } finally {
-      setLoading(false);
+      setLoadingOpen(false);
+    }
+  }, [notifyError]);
+
+  const loadMine = useCallback(async () => {
+    setLoadingMine(true);
+    setErrorMine(null);
+    try {
+      const { data } = await getMyProposals();
+      const list = Array.isArray(data) ? data : (data?.results ?? []);
+      setProposals(list);
+    } catch (err) {
+      const message = friendlyDesignError(err, COPY.designer.loadMineError);
+      setErrorMine(message);
+      notifyError(message);
+    } finally {
+      setLoadingMine(false);
     }
   }, [notifyError]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadOpen();
+    loadMine();
+  }, [loadOpen, loadMine]);
+
+  const {
+    active: activeProjects,
+    rejected: rejectedProjects,
+    completed: completedProjects,
+  } = partitionDesignerProposals(proposals);
+
+  const celebration = useCelebration(
+    "accepted-offer",
+    proposals,
+    loadingMine,
+  );
+
+  useEffect(() => {
+    setListFilters(DEFAULT_DESIGN_FILTERS);
+  }, [tab]);
+
+  const filteredOpenRequests = useMemo(
+    () =>
+      applyDesignFilters(
+        requests,
+        listFilters,
+        (r) => toAmount(r.budget),
+        (r) => r.created_at,
+      ),
+    [requests, listFilters],
+  );
+
+  const filteredActiveProjects = useMemo(
+    () =>
+      applyDesignFilters(activeProjects, listFilters, (p) => toAmount(p.price)),
+    [activeProjects, listFilters],
+  );
+
+  function renderSortBar(sourceList) {
+    if (sourceList.length === 0) return null;
+    return (
+      <DesignListFilters filters={listFilters} onChange={setListFilters} />
+    );
+  }
 
   function openOfferModal(req) {
     setOfferFor(req);
@@ -65,27 +157,27 @@ function DesignerDashboard() {
     const next = {};
     const priceNum = Number(price);
     if (price === "" || Number.isNaN(priceNum)) {
-      next.price = "Price is required and must be a number.";
+      next.price = "Please enter your price as a number.";
     } else if (priceNum <= 0) {
       next.price = "Price must be greater than zero.";
     }
     if (!expectedTime.trim()) {
-      next.expectedTime = "Time needed is required.";
+      next.expectedTime = "Please tell the customer how long you need.";
     }
     if (!message.trim()) {
-      next.message = "Message is required.";
+      next.message = "Please add a short message about your approach.";
     }
     const phone = contactPhone.trim();
     if (!phone) {
-      next.contactPhone = "Phone number is required.";
+      next.contactPhone = "Phone number is required so customers can reach you.";
     } else if (phone.replace(/\D/g, "").length < 7) {
-      next.contactPhone = "Enter a valid phone number.";
+      next.contactPhone = "Please enter a valid phone number.";
     }
     const email = contactEmail.trim();
     if (!email) {
-      next.contactEmail = "Email is required.";
+      next.contactEmail = "Email is required so customers can reach you.";
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.contactEmail = "Enter a valid email address.";
+      next.contactEmail = "Please enter a valid email address.";
     }
     return next;
   }
@@ -97,7 +189,7 @@ function DesignerDashboard() {
     const nextErrors = validateOffer();
     setFormErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setFormMessage("Please fix the errors before submitting.");
+      setFormMessage(COPY.create.validation);
       return;
     }
 
@@ -112,11 +204,13 @@ function DesignerDashboard() {
         contact_phone: contactPhone.trim(),
         contact_email: contactEmail.trim(),
       });
-      success("Your offer was submitted.");
+      success(COPY.designer.offerSuccess);
       setOfferFor(null);
-      await load();
+      await loadOpen();
+      await loadMine();
+      setTab(TAB_MINE);
     } catch (err) {
-      const msg = getApiErrorMessage(err, "Could not submit offer.");
+      const msg = friendlyDesignError(err, "We couldn’t send your offer. Please try again.");
       setFormMessage(msg);
       notifyError(msg);
     } finally {
@@ -124,233 +218,280 @@ function DesignerDashboard() {
     }
   }
 
+  async function runProjectAction(key, fn, successMsg) {
+    setBusyKey(key);
+    try {
+      await fn();
+      success(successMsg);
+      setConfirm(null);
+      setDisputeFor(null);
+      await loadOpen();
+      await loadMine();
+    } catch (err) {
+      notifyError(friendlyDesignError(err));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  function runConfirmed() {
+    if (!confirm) return;
+    const { type, requestId } = confirm;
+    if (type === "deliver") {
+      runProjectAction(
+        `deliver-${requestId}`,
+        () => deliverDesign(requestId),
+        COPY.designer.deliverSuccess,
+      );
+    }
+  }
+
+  function submitDispute(message) {
+    if (!disputeFor) return;
+    const requestId = disputeFor;
+    runProjectAction(
+      `dispute-${requestId}`,
+      () => raiseDesignerDispute(requestId, message),
+      COPY.designer.disputeSuccess,
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-5xl">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Open design requests
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-heritage">
+          {COPY.designer.title}
         </h1>
-        <p className="mt-2 text-sm text-gray-600 max-w-xl">
-          Browse customer requests that are open for proposals. Submit an offer
-          with your price, timeline, message, and contact details so customers
-          can reach you.
+        <p className="mt-2 text-sm text-ink-muted max-w-xl leading-relaxed">
+          {COPY.designer.subtitle}
         </p>
       </div>
 
-      {loading && <p className="text-sm text-gray-500">Loading requests…</p>}
+      <DesignTabBar
+        active={tab}
+        onChange={setTab}
+        tabs={[
+          { id: TAB_OPEN, label: "Open requests" },
+          { id: TAB_MINE, label: `My projects (${activeProjects.length})` },
+          {
+            id: TAB_REJECTED,
+            label: `Not selected (${rejectedProjects.length})`,
+          },
+          {
+            id: TAB_COMPLETED,
+            label: `Completed (${completedProjects.length})`,
+          },
+        ]}
+      />
 
-      {error && !loading && (
-        <Card>
-          <p className="text-sm text-red-600">{error}</p>
-          <div className="mt-4">
-            <Button type="button" onClick={() => load()}>
-              Try again
-            </Button>
-          </div>
-        </Card>
+      {tab === TAB_OPEN && (
+        <>
+          {loadingOpen && <LoadingState message={COPY.designer.loadingOpen} />}
+          {errorOpen && !loadingOpen && (
+            <EmptyState
+              icon="!"
+              title="Something went wrong"
+              description={errorOpen}
+              actionLabel="Try again"
+              onAction={loadOpen}
+            />
+          )}
+          {!loadingOpen && !errorOpen && requests.length === 0 && (
+            <EmptyState
+              title={COPY.designer.emptyOpen}
+              description={COPY.designer.emptyOpenHint}
+            />
+          )}
+          {!loadingOpen && !errorOpen && requests.length > 0 && (
+            <div className="space-y-4">
+              {renderSortBar(requests)}
+            <ul className="grid gap-5 sm:grid-cols-2">
+              {filteredOpenRequests.map((req) => {
+                const myPending =
+                  Array.isArray(req.proposals) &&
+                  req.proposals.some(
+                    (p) =>
+                      p.status === "pending" && p.designer_id === user?.id,
+                  );
+                return (
+                  <li key={req.id}>
+                    <OpenRequestCard
+                      request={req}
+                      imageUrl={resolveMediaUrl(req.sketch_image)}
+                      hasPendingOffer={myPending}
+                      onSubmitOffer={() => openOfferModal(req)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            </div>
+          )}
+        </>
       )}
 
-      {!loading && !error && requests.length === 0 && (
-        <Card>
-          <p className="text-sm text-gray-600">
-            There are no open requests right now. Check back later.
-          </p>
-        </Card>
+      {tab === TAB_MINE && (
+        <>
+          {loadingMine && <LoadingState message={COPY.designer.loadingMine} />}
+          {errorMine && !loadingMine && (
+            <EmptyState
+              icon="!"
+              title="Something went wrong"
+              description={errorMine}
+              actionLabel="Try again"
+              onAction={loadMine}
+            />
+          )}
+          {!loadingMine && !errorMine && activeProjects.length === 0 && (
+            <EmptyState
+              title={COPY.designer.emptyActive}
+              description={COPY.designer.emptyActiveHint}
+            />
+          )}
+          {!loadingMine && !errorMine && activeProjects.length > 0 && (
+            <div className="space-y-4">
+              {renderSortBar(activeProjects)}
+            <ul className="space-y-6">
+              {filteredActiveProjects.map((p) => (
+                <li key={p.id}>
+                  <DesignerProjectCard
+                    proposal={p}
+                    busyKey={busyKey}
+                    onDeliver={() =>
+                      setConfirm({ type: "deliver", requestId: p.request })
+                    }
+                    onDispute={() => setDisputeFor(p.request)}
+                  />
+                </li>
+              ))}
+            </ul>
+            </div>
+          )}
+        </>
       )}
 
-      {!loading && !error && requests.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2">
-          {requests.map((req) => {
-            const imgSrc = resolveMediaUrl(req.sketch_image);
-            const myPending =
-              Array.isArray(req.proposals) &&
-              req.proposals.some(
-                (p) => p.status === "pending" && p.designer_id === user?.id,
-              );
-
-            return (
-              <li key={req.id}>
-                <Card>
-                  {imgSrc && (
-                    <div className="-mx-2 -mt-2 mb-4 rounded-lg overflow-hidden border border-gray-100 bg-gray-50">
-                      <img
-                        src={imgSrc}
-                        alt=""
-                        className="w-full h-40 object-cover"
-                      />
-                    </div>
-                  )}
-                  <p className="text-xs font-medium text-gray-500">
-                    Request #{req.id}
-                  </p>
-                  <p className="mt-2 text-sm text-gray-800 whitespace-pre-wrap">
-                    {req.description}
-                  </p>
-                  <p className="mt-3 text-sm text-gray-600">
-                    Budget:{" "}
-                    <span className="font-medium text-gray-900">
-                      {req.budget != null
-                        ? Number(req.budget).toLocaleString()
-                        : "—"}
-                    </span>
-                  </p>
-                  {req.created_at && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      Posted {new Date(req.created_at).toLocaleDateString()}
-                    </p>
-                  )}
-                  <div className="mt-4">
-                    <Button
-                      type="button"
-                      onClick={() => openOfferModal(req)}
-                      disabled={myPending}
-                    >
-                      {myPending ? "Offer pending" : "Submit offer"}
-                    </Button>
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
+      {tab === TAB_REJECTED && (
+        <>
+          {loadingMine && <LoadingState message={COPY.designer.loadingMine} />}
+          {errorMine && !loadingMine && (
+            <EmptyState
+              icon="!"
+              title="Something went wrong"
+              description={errorMine}
+              actionLabel="Try again"
+              onAction={loadMine}
+            />
+          )}
+          {!loadingMine && !errorMine && rejectedProjects.length === 0 && (
+            <EmptyState
+              title={COPY.designer.emptyRejected}
+              description={COPY.designer.emptyRejectedHint}
+            />
+          )}
+          {!loadingMine && !errorMine && rejectedProjects.length > 0 && (
+            <ul className="space-y-6">
+              {rejectedProjects.map((p) => (
+                <li key={p.id}>
+                  <DesignerProjectCard proposal={p} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
-      {offerFor && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="offer-modal-title"
-          onClick={closeOfferModal}
-        >
-          <div
-            className="bg-white rounded-xl shadow-lg max-w-md w-full max-h-[90vh] overflow-y-auto p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h2
-              id="offer-modal-title"
-              className="text-lg font-semibold text-gray-900"
-            >
-              Offer for request #{offerFor.id}
-            </h2>
-            <p className="mt-1 text-xs text-gray-500 line-clamp-2">
-              {offerFor.description}
-            </p>
-
-            <form onSubmit={handleSubmitOffer} className="mt-6 space-y-4">
-              <div>
-                <Input
-                  label="Price"
-                  type="number"
-                  value={price}
-                  onChange={(e) => {
-                    setPrice(e.target.value);
-                    setFormErrors((p) => ({ ...p, price: undefined }));
-                  }}
-                  placeholder="0.00"
-                />
-                {formErrors.price && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {formErrors.price}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Input
-                  label="Time needed"
-                  value={expectedTime}
-                  onChange={(e) => {
-                    setExpectedTime(e.target.value);
-                    setFormErrors((p) => ({ ...p, expectedTime: undefined }));
-                  }}
-                  placeholder="e.g. 2 weeks"
-                />
-                {formErrors.expectedTime && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {formErrors.expectedTime}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-gray-700">
-                  Message
-                </label>
-                <textarea
-                  value={message}
-                  onChange={(e) => {
-                    setMessage(e.target.value);
-                    setFormErrors((p) => ({ ...p, message: undefined }));
-                  }}
-                  rows={4}
-                  placeholder="Introduce yourself and how you will deliver the work."
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
-                />
-                {formErrors.message && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {formErrors.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Input
-                  label="Phone number"
-                  type="tel"
-                  autoComplete="tel"
-                  value={contactPhone}
-                  onChange={(e) => {
-                    setContactPhone(e.target.value);
-                    setFormErrors((p) => ({ ...p, contactPhone: undefined }));
-                  }}
-                  placeholder="+966 … or local number"
-                />
-                {formErrors.contactPhone && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {formErrors.contactPhone}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Input
-                  label="Email"
-                  type="email"
-                  autoComplete="email"
-                  value={contactEmail}
-                  onChange={(e) => {
-                    setContactEmail(e.target.value);
-                    setFormErrors((p) => ({ ...p, contactEmail: undefined }));
-                  }}
-                  placeholder="you@example.com"
-                />
-                {formErrors.contactEmail && (
-                  <p className="mt-1 text-sm text-red-600">
-                    {formErrors.contactEmail}
-                  </p>
-                )}
-              </div>
-
-              {formMessage && (
-                <p className="text-sm text-red-600" role="alert">
-                  {formMessage}
-                </p>
-              )}
-
-              <div className="flex gap-3 pt-2">
-                <Button type="submit" disabled={submitting}>
-                  {submitting ? "Sending…" : "Send offer"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={submitting}
-                  onClick={closeOfferModal}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {tab === TAB_COMPLETED && (
+        <>
+          {loadingMine && <LoadingState message={COPY.designer.loadingMine} />}
+          {errorMine && !loadingMine && (
+            <EmptyState
+              icon="!"
+              title="Something went wrong"
+              description={errorMine}
+              actionLabel="Try again"
+              onAction={loadMine}
+            />
+          )}
+          {!loadingMine && !errorMine && completedProjects.length === 0 && (
+            <EmptyState
+              title={COPY.designer.emptyCompleted}
+              description={COPY.designer.emptyCompletedHint}
+            />
+          )}
+          {!loadingMine && !errorMine && completedProjects.length > 0 && (
+            <ul className="space-y-6">
+              {completedProjects.map((p) => (
+                <li key={p.id}>
+                  <DesignerProjectCard proposal={p} readOnly />
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
+
+      <SubmitOfferModal
+        request={offerFor}
+        price={price}
+        expectedTime={expectedTime}
+        message={message}
+        contactPhone={contactPhone}
+        contactEmail={contactEmail}
+        formErrors={formErrors}
+        formMessage={formMessage}
+        submitting={submitting}
+        onClose={closeOfferModal}
+        onSubmit={handleSubmitOffer}
+        onPriceChange={(v) => {
+          setPrice(v);
+          setFormErrors((p) => ({ ...p, price: undefined }));
+        }}
+        onExpectedTimeChange={(v) => {
+          setExpectedTime(v);
+          setFormErrors((p) => ({ ...p, expectedTime: undefined }));
+        }}
+        onMessageChange={(v) => {
+          setMessage(v);
+          setFormErrors((p) => ({ ...p, message: undefined }));
+        }}
+        onPhoneChange={(v) => {
+          setContactPhone(v);
+          setFormErrors((p) => ({ ...p, contactPhone: undefined }));
+        }}
+        onEmailChange={(v) => {
+          setContactEmail(v);
+          setFormErrors((p) => ({ ...p, contactEmail: undefined }));
+        }}
+      />
+
+      <ConfirmModal
+        open={Boolean(confirm)}
+        title={COPY.confirm.deliver.title}
+        body={COPY.confirm.deliver.body}
+        confirmLabel={COPY.confirm.deliver.confirm}
+        busy={Boolean(busyKey)}
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
+      />
+
+      <CelebrationModal
+        open={celebration.open}
+        title={celebration.title}
+        message={celebration.message}
+        onClose={celebration.dismiss}
+      />
+
+      <DisputeModal
+        open={Boolean(disputeFor)}
+        title={COPY.confirm.dispute.title}
+        body={COPY.confirm.dispute.body}
+        label={COPY.confirm.dispute.label}
+        placeholder={COPY.confirm.dispute.placeholder}
+        confirmLabel={COPY.confirm.dispute.confirm}
+        busy={Boolean(busyKey)}
+        onConfirm={submitDispute}
+        onCancel={() => !busyKey && setDisputeFor(null)}
+      />
     </div>
   );
 }

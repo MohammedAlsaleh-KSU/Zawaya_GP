@@ -18,5 +18,9 @@ Backend example:
 PUT /api/profile
 */
 export const updateProfile = (profileData) => {
-  return api.put("/api/auth/profile/", profileData);
+  return api.patch("/api/auth/profile/", profileData);
+};
+
+export const changePassword = (payload) => {
+  return api.post("/api/auth/change-password/", payload);
 };

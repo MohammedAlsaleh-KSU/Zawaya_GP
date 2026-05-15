@@ -19,6 +19,7 @@ import VendorDashboard from "./pages/VendorDashboard";
 
 import TileMatching from "./pages/TileMatching";
 import FurnitureSuggestions from "./pages/FurnitureSuggestions";
+import ContactUs from "./pages/ContactUs";
 
 function App() {
   return (
@@ -31,6 +32,7 @@ function App() {
           <div className="max-w-6xl mx-auto px-6 py-10">
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/contact" element={<ContactUs />} />
               <Route path="/login" element={<Login />} />
               <Route path="/signup" element={<Signup />} />
 

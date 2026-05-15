@@ -1,6 +1,6 @@
 import api from "./axios";
 
-const V = "/services/vendor";
+const V = "/api/services/vendor";
 
 export function getVendorCatalogMeta() {
   return api.get(`${V}/catalog/meta/`);
