@@ -9,6 +9,9 @@ const navLink =
 const navBtnPrimary =
   "px-4 py-2 rounded-sm bg-accent text-heritage font-semibold text-sm tracking-wide hover:bg-accent-hover transition-colors duration-200";
 
+const accountGroup =
+  "flex flex-wrap items-center gap-x-4 gap-y-2 sm:border-l sm:border-white/15 sm:pl-5";
+
 function Navbar() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
@@ -32,33 +35,29 @@ function Navbar() {
           className="flex items-center shrink-0 gap-3"
           aria-label="Zawaya home"
         >
-          <span className="relative flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg">
-            <span
-              className="absolute inset-0 bg-heritage"
-              aria-hidden
-            />
-            <img
-              src="/zawaya-logo.png"
-              alt=""
-              width={48}
-              height={48}
-              className="relative z-10 h-[88%] w-[88%] object-contain mix-blend-lighten"
-              decoding="async"
-            />
-          </span>
+          <img
+            src="/zawaya-logo.png"
+            alt=""
+            width={48}
+            height={48}
+            className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 object-contain"
+            decoding="async"
+          />
           <span className="font-display text-lg text-parchment/95 tracking-wide hidden sm:inline">
             Zawaya
           </span>
         </Link>
 
         <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 justify-start sm:justify-end">
-          <Link to="/" className={navLink}>
-            Home
-          </Link>
+          {!isAuthenticated && (
+            <Link to="/" className={navLink}>
+              Home
+            </Link>
+          )}
 
           {isAuthenticated ? (
             <>
-              {!isVendor && (
+              {isCustomer && (
                 <>
                   <Link to="/tile-matching" className={navLink}>
                     Tile matching
@@ -66,15 +65,10 @@ function Navbar() {
                   <Link to="/furniture-suggestions" className={navLink}>
                     Room ideas
                   </Link>
+                  <Link to="/make-my-design/customer" className={navLink}>
+                    Customer dashboard
+                  </Link>
                 </>
-              )}
-              <Link to="/profile" className={navLink}>
-                Profile
-              </Link>
-              {isCustomer && (
-                <Link to="/make-my-design/customer" className={navLink}>
-                  Customer dashboard
-                </Link>
               )}
               {isDesigner && (
                 <Link to="/make-my-design/designer" className={navLink}>
@@ -82,16 +76,36 @@ function Navbar() {
                 </Link>
               )}
               {isVendor && (
-                <Link to="/vendor" className={navLink}>
-                  Supplier hub
-                </Link>
+                <>
+                  <Link to="/" className={navLink}>
+                    Home
+                  </Link>
+                  <Link to="/vendor" className={navLink}>
+                    Supplier hub
+                  </Link>
+                </>
               )}
-              <button type="button" onClick={handleLogout} className={navBtnPrimary}>
-                Logout
-              </button>
+              <div className={accountGroup}>
+                <Link to="/profile" className={navLink}>
+                  Profile
+                </Link>
+                <Link to="/contact" className={navLink}>
+                  Need help?
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className={navBtnPrimary}
+                >
+                  Logout
+                </button>
+              </div>
             </>
           ) : (
             <>
+              <Link to="/contact" className={navLink}>
+                Need help?
+              </Link>
               <Link to="/login" className={navLink}>
                 Login
               </Link>

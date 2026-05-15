@@ -19,3 +19,29 @@ POST /api/services/offer/:proposalId/accept/
 export const acceptOffer = (proposalId) => {
   return api.post(`${SERVICES}/offer/${proposalId}/accept/`);
 };
+
+export const getMyProposals = () => {
+  return api.get(`${SERVICES}/my-proposals/`);
+};
+
+export const approveDesign = (requestId) => {
+  return api.post(`${SERVICES}/requests/${requestId}/approve/`);
+};
+
+export const rejectDesign = (requestId) => {
+  return api.post(`${SERVICES}/requests/${requestId}/reject/`);
+};
+
+export const raiseCustomerDispute = (requestId, message) => {
+  return api.post(`${SERVICES}/requests/${requestId}/dispute/`, { message });
+};
+
+export const deliverDesign = (requestId) => {
+  return api.post(`${SERVICES}/requests/${requestId}/deliver/`);
+};
+
+export const raiseDesignerDispute = (requestId, message) => {
+  return api.post(`${SERVICES}/requests/${requestId}/designer-dispute/`, {
+    message,
+  });
+};

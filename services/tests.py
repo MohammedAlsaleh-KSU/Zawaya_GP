@@ -163,3 +163,69 @@ class MakeMyDesignRoleTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_200_OK)
         self.assertEqual(len(r.data), 1)
         self.assertEqual(r.data[0]["description"], "Mine")
+
+
+class MakeMyDesignDisputeTests(APITestCase):
+    def setUp(self):
+        self.cust_user, self.customer = _make_customer("mm_disp_cust")
+        self.des_user, self.designer = _make_designer("mm_disp_des")
+
+    def _create_in_progress_request(self):
+        dr = DesignRequest.objects.create(
+            customer=self.customer,
+            description="Dispute test",
+            budget=Decimal("800.00"),
+            status="in_progress",
+        )
+        Proposal.objects.create(
+            request=dr,
+            designer=self.designer,
+            price=Decimal("700.00"),
+            expected_time="1 week",
+            message="On it",
+            contact_phone="+966500000002",
+            contact_email="des@test.com",
+            status="accepted",
+        )
+        return dr
+
+    def test_customer_dispute_requires_message(self):
+        dr = self._create_in_progress_request()
+        self.client.force_authenticate(user=self.cust_user)
+        r = self.client.post(
+            f"/api/services/requests/{dr.id}/dispute/",
+            {"message": "too short"},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_400_BAD_REQUEST)
+        dr.refresh_from_db()
+        self.assertEqual(dr.status, "in_progress")
+        self.assertEqual(dr.dispute_message, "")
+
+    def test_customer_dispute_saves_message(self):
+        dr = self._create_in_progress_request()
+        self.client.force_authenticate(user=self.cust_user)
+        msg = "The delivered design does not match what we agreed."
+        r = self.client.post(
+            f"/api/services/requests/{dr.id}/dispute/",
+            {"message": msg},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        dr.refresh_from_db()
+        self.assertEqual(dr.status, "disputed")
+        self.assertEqual(dr.dispute_message, msg)
+
+    def test_designer_dispute_saves_message(self):
+        dr = self._create_in_progress_request()
+        self.client.force_authenticate(user=self.des_user)
+        msg = "Customer is not responding to revision requests at all."
+        r = self.client.post(
+            f"/api/services/requests/{dr.id}/designer-dispute/",
+            {"message": msg},
+            format="json",
+        )
+        self.assertEqual(r.status_code, status.HTTP_200_OK, r.data)
+        dr.refresh_from_db()
+        self.assertEqual(dr.status, "disputed")
+        self.assertEqual(dr.dispute_message, msg)

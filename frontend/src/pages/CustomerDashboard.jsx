@@ -1,33 +1,69 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import Card from "../components/Card";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/Button";
 import { getMyRequests } from "../api/requests";
-import { acceptOffer } from "../api/offers";
+import {
+  acceptOffer,
+  approveDesign,
+  rejectDesign,
+  raiseCustomerDispute,
+} from "../api/offers";
 import { useNotification } from "../context/NotificationContext";
 import { resolveMediaUrl } from "../utils/mediaUrl";
-import { getApiErrorMessage } from "../utils/apiErrors";
+import { partitionCustomerRequests } from "../utils/designStatus";
+import {
+  applyDesignFilters,
+  DEFAULT_DESIGN_FILTERS,
+  toAmount,
+} from "../utils/designFilters";
+import DesignTabBar from "../components/design/DesignTabBar";
+import CustomerRequestCard from "../components/design/CustomerRequestCard";
+import EmptyState from "../components/design/EmptyState";
+import LoadingState from "../components/design/LoadingState";
+import ConfirmModal from "../components/design/ConfirmModal";
+import DisputeModal from "../components/design/DisputeModal";
+import DesignListFilters from "../components/design/DesignListFilters";
+import CelebrationModal from "../components/design/CelebrationModal";
+import { useCelebration } from "../hooks/useCelebration";
+import { COPY, friendlyDesignError } from "../components/design/copy";
 
-function statusLabel(status) {
-  if (status === "open") return "Open";
-  if (status === "in_progress") return "In progress";
-  return status?.replace(/_/g, " ") || "—";
-}
-
-function proposalStatusLabel(status) {
-  if (status === "pending") return "Pending";
-  if (status === "accepted") return "Accepted";
-  if (status === "rejected") return "Rejected";
-  return status || "—";
-}
+const TAB_ACTIVE = "active";
+const TAB_COMPLETED = "completed";
 
 function CustomerDashboard() {
+  const navigate = useNavigate();
   const { success, error: notifyError } = useNotification();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [tab, setTab] = useState(TAB_ACTIVE);
   const [expandedId, setExpandedId] = useState(null);
-  const [acceptingId, setAcceptingId] = useState(null);
+  const [busyKey, setBusyKey] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [disputeFor, setDisputeFor] = useState(null);
+  const [listFilters, setListFilters] = useState(DEFAULT_DESIGN_FILTERS);
+
+  const { active: activeRequests, completed: completedRequests } =
+    partitionCustomerRequests(requests);
+  const sourceRequests =
+    tab === TAB_COMPLETED ? completedRequests : activeRequests;
+
+  useEffect(() => {
+    setListFilters(DEFAULT_DESIGN_FILTERS);
+  }, [tab]);
+
+  const celebration = useCelebration("first-offer", requests, loading);
+
+  const visibleRequests = useMemo(
+    () =>
+      applyDesignFilters(
+        sourceRequests,
+        listFilters,
+        (r) => toAmount(r.budget),
+        (r) => r.created_at,
+      ),
+    [sourceRequests, listFilters],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -37,7 +73,7 @@ function CustomerDashboard() {
       const list = Array.isArray(data) ? data : (data?.results ?? []);
       setRequests(list);
     } catch (err) {
-      const message = getApiErrorMessage(err, "Could not load your requests.");
+      const message = friendlyDesignError(err, COPY.customer.loadError);
       setError(message);
       notifyError(message);
     } finally {
@@ -49,218 +85,200 @@ function CustomerDashboard() {
     load();
   }, [load]);
 
-  async function handleAccept(proposalId) {
-    setAcceptingId(proposalId);
+  async function runAction(key, fn, successMsg) {
+    setBusyKey(key);
     try {
-      await acceptOffer(proposalId);
-      success("Offer accepted. Your project is now in progress.");
+      await fn();
+      success(successMsg);
+      setConfirm(null);
+      setDisputeFor(null);
       await load();
-      setExpandedId(null);
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not accept this offer."));
+      notifyError(friendlyDesignError(err));
     } finally {
-      setAcceptingId(null);
+      setBusyKey(null);
     }
   }
 
+  function runConfirmed() {
+    if (!confirm) return;
+    const { type, proposalId, requestId } = confirm;
+    if (type === "accept") {
+      runAction(
+        `accept-${proposalId}`,
+        () => acceptOffer(proposalId),
+        COPY.customer.acceptSuccess,
+      );
+    } else if (type === "approve") {
+      runAction(
+        `approve-${requestId}`,
+        () => approveDesign(requestId),
+        COPY.customer.approveSuccess,
+      );
+    } else if (type === "reject") {
+      runAction(
+        `reject-${requestId}`,
+        () => rejectDesign(requestId),
+        COPY.customer.rejectSuccess,
+      );
+    }
+  }
+
+  function submitDispute(message) {
+    if (!disputeFor) return;
+    runAction(
+      `dispute-${disputeFor}`,
+      () => raiseCustomerDispute(disputeFor, message),
+      COPY.customer.disputeSuccess,
+    );
+  }
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 max-w-4xl">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            My design requests
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-heritage">
+            {COPY.customer.title}
           </h1>
-          <p className="mt-2 text-sm text-gray-600 max-w-xl">
-            Track your requests and review offers from designers.
+          <p className="mt-2 text-sm text-ink-muted max-w-xl leading-relaxed">
+            {COPY.customer.subtitle}
           </p>
         </div>
-        <Link
-          to="/make-my-design/request"
-          className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors duration-200 bg-black text-white hover:bg-gray-900 px-4 py-2 focus:outline-none focus:ring-2 focus:ring-black/20"
-        >
-          New request
+        <Link to="/make-my-design/request">
+          <Button type="button">{COPY.customer.newRequest}</Button>
         </Link>
       </div>
 
-      {loading && (
-        <p className="text-sm text-gray-500">Loading your requests…</p>
-      )}
+      {loading && <LoadingState message={COPY.customer.loading} />}
 
       {error && !loading && (
-        <Card>
-          <p className="text-sm text-red-600">{error}</p>
-          <div className="mt-4">
-            <Button type="button" onClick={() => load()}>
-              Try again
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {!loading && !error && requests.length === 0 && (
-        <Card>
-          <p className="text-sm text-gray-600">
-            You have not created any design requests yet.
-          </p>
-          <Link
-            to="/make-my-design/request"
-            className="inline-block mt-4 text-sm font-medium text-gray-900 underline"
-          >
-            Create your first request
-          </Link>
-        </Card>
+        <EmptyState
+          icon="!"
+          title="Something went wrong"
+          description={error}
+          actionLabel="Try again"
+          onAction={load}
+        />
       )}
 
       {!loading && !error && requests.length > 0 && (
-        <ul className="space-y-4">
-          {requests.map((req) => {
-            const isOpen = expandedId === req.id;
-            const proposals = Array.isArray(req.proposals) ? req.proposals : [];
-            const imgSrc = resolveMediaUrl(req.sketch_image);
+        <DesignTabBar
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { id: TAB_ACTIVE, label: `Active (${activeRequests.length})` },
+            {
+              id: TAB_COMPLETED,
+              label: `Completed (${completedRequests.length})`,
+            },
+          ]}
+        />
+      )}
 
-            return (
-              <li key={req.id}>
-                <Card>
-                  <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start">
-                    <div className="flex gap-4 min-w-0">
-                      {imgSrc && (
-                        <img
-                          src={imgSrc}
-                          alt=""
-                          className="h-20 w-20 rounded-lg object-cover border border-gray-200 shrink-0"
-                        />
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-900">
-                          Request #{req.id}
-                        </p>
-                        <p className="mt-1 text-sm text-gray-600 line-clamp-2">
-                          {req.description}
-                        </p>
-                        <p className="mt-2 text-xs text-gray-500">
-                          Budget:{" "}
-                          <span className="font-medium text-gray-700">
-                            {req.budget != null
-                              ? Number(req.budget).toLocaleString()
-                              : "—"}
-                          </span>
-                          {" · "}
-                          Status:{" "}
-                          <span className="font-medium text-gray-700">
-                            {statusLabel(req.status)}
-                          </span>
-                          {req.created_at && (
-                            <>
-                              {" · "}
-                              {new Date(req.created_at).toLocaleDateString()}
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => setExpandedId(isOpen ? null : req.id)}
-                    >
-                      {isOpen ? "Hide offers" : `Offers (${proposals.length})`}
-                    </Button>
-                  </div>
+      {!loading && !error && requests.length === 0 && (
+        <EmptyState
+          title={COPY.customer.emptyAll}
+          description="Tell us about your space and receive offers from talented designers."
+          actionLabel={COPY.customer.emptyAllCta}
+          onAction={() => navigate("/make-my-design/request")}
+        />
+      )}
 
-                  {isOpen && (
-                    <div className="mt-6 pt-6 border-t border-gray-100">
-                      {proposals.length === 0 ? (
-                        <p className="text-sm text-gray-500">
-                          No offers yet. Designers can submit proposals while
-                          this request is open.
-                        </p>
-                      ) : (
-                        <ul className="space-y-4">
-                          {proposals.map((p) => {
-                            const canAccept =
-                              req.status === "open" && p.status === "pending";
-                            return (
-                              <li
-                                key={p.id}
-                                className="rounded-lg border border-gray-100 bg-gray-50/80 p-4"
-                              >
-                                <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-900">
-                                      {p.designer_username
-                                        ? `@${p.designer_username}`
-                                        : `Designer #${p.designer_id ?? "—"}`}
-                                    </p>
-                                    <p className="mt-1 text-sm text-gray-600">
-                                      Price:{" "}
-                                      <span className="font-medium">
-                                        {p.price != null
-                                          ? Number(p.price).toLocaleString()
-                                          : "—"}
-                                      </span>
-                                      {" · "}
-                                      Time: {p.expected_time || "—"}
-                                    </p>
-                                    <p className="mt-2 text-sm text-gray-700 whitespace-pre-wrap">
-                                      {p.message}
-                                    </p>
-                                    {(p.contact_phone || p.contact_email) && (
-                                      <div className="mt-3 text-sm text-gray-700 space-y-1">
-                                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">
-                                          Designer contact
-                                        </p>
-                                        {p.contact_phone ? (
-                                          <p>
-                                            <a
-                                              href={`tel:${String(p.contact_phone).replace(/\s/g, "")}`}
-                                              className="font-medium text-gray-900 underline decoration-gray-300 hover:decoration-gray-600"
-                                            >
-                                              {p.contact_phone}
-                                            </a>
-                                          </p>
-                                        ) : null}
-                                        {p.contact_email ? (
-                                          <p>
-                                            <a
-                                              href={`mailto:${encodeURIComponent(p.contact_email)}`}
-                                              className="font-medium text-gray-900 underline decoration-gray-300 hover:decoration-gray-600 break-all"
-                                            >
-                                              {p.contact_email}
-                                            </a>
-                                          </p>
-                                        ) : null}
-                                      </div>
-                                    )}
-                                    <p className="mt-2 text-xs text-gray-500">
-                                      Offer status:{" "}
-                                      {proposalStatusLabel(p.status)}
-                                    </p>
-                                  </div>
-                                  {canAccept && (
-                                    <Button
-                                      type="button"
-                                      disabled={acceptingId === p.id}
-                                      onClick={() => handleAccept(p.id)}
-                                    >
-                                      {acceptingId === p.id
-                                        ? "Accepting…"
-                                        : "Accept offer"}
-                                    </Button>
-                                  )}
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                </Card>
-              </li>
-            );
-          })}
+      {!loading &&
+        !error &&
+        sourceRequests.length === 0 &&
+        requests.length > 0 && (
+        <EmptyState
+          title={
+            tab === TAB_COMPLETED
+              ? COPY.customer.emptyCompleted
+              : COPY.customer.emptyActive
+          }
+          description={
+            tab === TAB_COMPLETED
+              ? COPY.customer.emptyCompletedHint
+              : COPY.customer.emptyActiveHint
+          }
+        />
+      )}
+
+      {!loading && !error && sourceRequests.length > 0 && (
+        <div className="space-y-4">
+          <DesignListFilters filters={listFilters} onChange={setListFilters} />
+        </div>
+      )}
+
+      {!loading && !error && visibleRequests.length > 0 && (
+        <ul className="space-y-6">
+          {visibleRequests.map((req) => (
+            <li key={req.id}>
+              <CustomerRequestCard
+                request={req}
+                imageUrl={resolveMediaUrl(req.sketch_image)}
+                expanded={expandedId === req.id}
+                onToggleExpand={() =>
+                  setExpandedId(expandedId === req.id ? null : req.id)
+                }
+                isCompletedView={tab === TAB_COMPLETED}
+                busyKey={busyKey}
+                onAccept={(proposalId) =>
+                  setConfirm({ type: "accept", proposalId, requestId: req.id })
+                }
+                onApprove={() => setConfirm({ type: "approve", requestId: req.id })}
+                onReject={() => setConfirm({ type: "reject", requestId: req.id })}
+                onDispute={() => setDisputeFor(req.id)}
+              />
+            </li>
+          ))}
         </ul>
       )}
+
+      <ConfirmModal
+        open={Boolean(confirm)}
+        title={
+          confirm?.type === "accept"
+            ? COPY.confirm.accept.title
+            : confirm?.type === "approve"
+              ? COPY.confirm.approve.title
+              : COPY.confirm.reject.title
+        }
+        body={
+          confirm?.type === "accept"
+            ? COPY.confirm.accept.body
+            : confirm?.type === "approve"
+              ? COPY.confirm.approve.body
+              : COPY.confirm.reject.body
+        }
+        confirmLabel={
+          confirm?.type === "accept"
+            ? COPY.confirm.accept.confirm
+            : confirm?.type === "approve"
+              ? COPY.confirm.approve.confirm
+              : COPY.confirm.reject.confirm
+        }
+        busy={Boolean(busyKey)}
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
+      />
+
+      <CelebrationModal
+        open={celebration.open}
+        title={celebration.title}
+        message={celebration.message}
+        onClose={celebration.dismiss}
+      />
+
+      <DisputeModal
+        open={Boolean(disputeFor)}
+        title={COPY.confirm.dispute.title}
+        body={COPY.confirm.dispute.body}
+        label={COPY.confirm.dispute.label}
+        placeholder={COPY.confirm.dispute.placeholder}
+        confirmLabel={COPY.confirm.dispute.confirm}
+        busy={Boolean(busyKey)}
+        onConfirm={submitDispute}
+        onCancel={() => !busyKey && setDisputeFor(null)}
+      />
     </div>
   );
 }

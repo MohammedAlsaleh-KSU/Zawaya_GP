@@ -8,13 +8,41 @@ from django.dispatch import receiver
 
 # --- Design Request Workflow ---
 
+DESIGN_REQUEST_STATUS_CHOICES = [
+    ('open', 'Open'),
+    ('in_progress', 'In progress'),
+    ('delivered', 'Delivered'),
+    ('completed', 'Completed'),
+    ('disputed', 'Disputed'),
+]
+
+PROPOSAL_STATUS_CHOICES = [
+    ('pending', 'Pending'),
+    ('accepted', 'Accepted'),
+    ('rejected', 'Rejected'),
+]
+
+
 class DesignRequest(models.Model):
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
     sketch_image = models.ImageField(upload_to='sketches/', blank=True) # "sketch_image string"
     description = models.TextField()
     budget = models.DecimalField(max_digits=12, decimal_places=2)
-    status = models.CharField(max_length=50, default='open')
+    status = models.CharField(
+        max_length=32,
+        choices=DESIGN_REQUEST_STATUS_CHOICES,
+        default='open',
+        db_index=True,
+    )
+    dispute_message = models.TextField(blank=True, default='')
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Request #{self.pk} — {self.get_status_display()}'
+
 
 class Proposal(models.Model):
     request = models.ForeignKey(DesignRequest, on_delete=models.CASCADE, related_name='proposals')
@@ -26,8 +54,19 @@ class Proposal(models.Model):
     # How the customer can reach this designer after reviewing the offer
     contact_phone = models.CharField(max_length=32, blank=True, default='')
     contact_email = models.EmailField(blank=True, default='')
-    status = models.CharField(max_length=50, default='pending')
+    status = models.CharField(
+        max_length=32,
+        choices=PROPOSAL_STATUS_CHOICES,
+        default='pending',
+        db_index=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Proposal #{self.pk} ({self.get_status_display()})'
 
 # --- AI Feature: Tile Matching ---
 

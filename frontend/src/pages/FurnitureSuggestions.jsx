@@ -18,8 +18,12 @@ import { useNotification } from "../context/NotificationContext";
 /** Theme names must match `services.Theme` rows (see import/download commands). */
 const THEME_OPTIONS = ["Modern", "Classic", "Neo Classic"];
 
-/** Room types — backend currently builds furniture bundles for Living Room only. */
-const ROOM_OPTIONS = ["Living Room", "Bedroom", "Kitchen"];
+/** Room types — only Living Room is enabled; others shown as coming soon. */
+const ROOM_OPTIONS = [
+  { value: "Living Room", label: "Living Room", comingSoon: false },
+  { value: "Bedroom", label: "Bedroom", comingSoon: true },
+  { value: "Kitchen", label: "Kitchen", comingSoon: true },
+];
 
 function FurnitureSuggestions() {
   const { error: notifyError } = useNotification();
@@ -36,7 +40,6 @@ function FurnitureSuggestions() {
   const [roomType, setRoomType] = useState("Living Room");
   const [theme, setTheme] = useState("Modern");
   const [budget, setBudget] = useState("");
-  const [fastGeneration, setFastGeneration] = useState(true);
   const [result, setResult] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
   const previewObjectUrlRef = useRef(null);
@@ -61,7 +64,6 @@ function FurnitureSuggestions() {
     setRoomType("Living Room");
     setTheme("Modern");
     setBudget("");
-    setFastGeneration(true);
     setResult(null);
     setDetailItem(null);
   }, []);
@@ -98,6 +100,8 @@ function FurnitureSuggestions() {
     const next = {};
     if (!roomType?.trim()) {
       next.room_type = "Room type is required.";
+    } else if (roomType !== "Living Room") {
+      next.room_type = "Only Living Room is available right now.";
     }
     if (!theme?.trim()) {
       next.theme = "Style is required.";
@@ -128,7 +132,6 @@ function FurnitureSuggestions() {
         theme: theme.trim(),
         room_type: roomType.trim(),
         budget: Number(budget),
-        fast: fastGeneration,
       });
       setResult(data);
       setPhase("results");
@@ -203,10 +206,8 @@ function FurnitureSuggestions() {
             ) : null}
 
             <p className="text-xs text-gray-500">
-              The server picks furniture bundles from the database; bundle logic
-              currently targets <strong>Living Room</strong> items. Other room
-              types may return fewer or no pieces until the catalog supports
-              them.
+              Furniture bundles are available for <strong>Living Room</strong>{" "}
+              today. Bedroom and Kitchen are coming soon.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -216,12 +217,17 @@ function FurnitureSuggestions() {
                 </label>
                 <select
                   value={roomType}
-                  onChange={(e) => setRoomType(e.target.value)}
+                  onChange={(e) => {
+                    const opt = ROOM_OPTIONS.find((r) => r.value === e.target.value);
+                    if (opt?.comingSoon) return;
+                    setRoomType(e.target.value);
+                  }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
                 >
                   {ROOM_OPTIONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
+                    <option key={r.value} value={r.value} disabled={r.comingSoon}>
+                      {r.label}
+                      {r.comingSoon ? " (coming soon)" : ""}
                     </option>
                   ))}
                 </select>
@@ -269,23 +275,6 @@ function FurnitureSuggestions() {
                 <p className="text-sm text-red-600">{fieldErrors.budget}</p>
               ) : null}
             </div>
-
-            <label className="flex items-start gap-2 cursor-pointer max-w-xl">
-              <input
-                type="checkbox"
-                className="mt-1 rounded border-gray-300"
-                checked={fastGeneration}
-                onChange={(e) => setFastGeneration(e.target.checked)}
-              />
-              <span className="text-sm text-gray-600">
-                <span className="font-medium text-gray-800">
-                  Faster generation
-                </span>
-                — skips an extra AI “room analysis” step before drawing furniture.
-                Usually quicker; turn off if walls or perspective drift in the
-                result.
-              </span>
-            </label>
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={runGeneration}>

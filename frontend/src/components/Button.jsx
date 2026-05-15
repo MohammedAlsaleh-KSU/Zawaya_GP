@@ -13,6 +13,8 @@ function Button({
       "bg-accent text-heritage hover:bg-accent-hover px-4 py-2",
     secondary:
       "bg-transparent border border-ink/15 text-ink hover:bg-sand-deep/80 px-4 py-2",
+    danger:
+      "bg-red-700 text-white hover:bg-red-800 px-4 py-2",
   };
 
   return (

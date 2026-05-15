@@ -2,16 +2,49 @@ import { useEffect, useState } from "react";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Input from "../components/Input";
-import { getProfile, updateProfile } from "../api/profile";
+import { getProfile, updateProfile, changePassword } from "../api/profile";
 import { useAuth } from "../context/AuthContext";
 import { useNotification } from "../context/NotificationContext";
 import { ROLES } from "../utils/roles";
-import { validateProfileForm } from "../utils/validation";
+import { getApiErrorMessage } from "../utils/apiErrors";
+import {
+  mapApiFieldErrors,
+  validatePasswordChangeForm,
+} from "../utils/validation";
+
+const textareaClass =
+  "w-full rounded-sm border border-sand-deep bg-parchment px-3 py-2 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent-dim";
+
+const readOnlyValueClass =
+  "rounded-sm border border-sand-deep/80 bg-sand/40 px-3 py-2 text-sm text-ink";
+
+function ReadOnlyField({ label, value, hint }) {
+  return (
+    <div className="space-y-1">
+      <span className="block text-sm font-medium text-ink-muted">{label}</span>
+      <p className={readOnlyValueClass}>{value || "—"}</p>
+      {hint ? <p className="text-xs text-ink-muted">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ProfileSection({ title, description, children }) {
+  return (
+    <Card>
+      <h2 className="font-display text-xl font-semibold text-heritage">{title}</h2>
+      {description ? (
+        <p className="mt-1 text-sm text-ink-muted leading-relaxed">{description}</p>
+      ) : null}
+      <div className="mt-6">{children}</div>
+    </Card>
+  );
+}
 
 function Profile() {
   const { user, updateUser } = useAuth();
   const { success, error: notifyError } = useNotification();
-  const [formData, setFormData] = useState({
+
+  const [account, setAccount] = useState({
     username: "",
     email: "",
     experience: "",
@@ -22,10 +55,20 @@ function Profile() {
     is_designer: false,
     is_vendor: false,
   });
-  const [errors, setErrors] = useState({});
+  const [accountErrors, setAccountErrors] = useState({});
+  const [accountMessage, setAccountMessage] = useState("");
+  const [savingAccount, setSavingAccount] = useState(false);
+
+  const [passwords, setPasswords] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordErrors, setPasswordErrors] = useState({});
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [formMessage, setFormMessage] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -33,10 +76,9 @@ function Profile() {
     async function loadProfile() {
       setIsLoading(true);
       try {
-        const response = await getProfile();
-        const profile = response?.data ?? {};
+        const { data: profile } = await getProfile();
         if (cancelled) return;
-        setFormData({
+        setAccount({
           username: profile.username ?? "",
           email: profile.email ?? "",
           experience: profile.experience ?? "",
@@ -50,13 +92,10 @@ function Profile() {
         updateUser(profile);
       } catch (err) {
         if (cancelled) return;
-        const message =
-          err?.response?.data?.detail ||
-          err?.response?.data?.message ||
-          "Could not load profile.";
-        setFormMessage(message);
+        const message = getApiErrorMessage(err, "Could not load profile.");
+        setAccountMessage(message);
         notifyError(message);
-        setFormData((prev) => ({
+        setAccount((prev) => ({
           ...prev,
           username: prev.username || user?.name || "",
           email: prev.email || user?.email || "",
@@ -70,159 +109,265 @@ function Profile() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount; avoids updateUser identity loops
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function updateField(field, value) {
-    setFormData((prev) => ({ ...prev, [field]: value }));
-    setErrors((prev) => ({ ...prev, [field]: "" }));
+  function updateAccountField(field, value) {
+    setAccount((prev) => ({ ...prev, [field]: value }));
+    setAccountErrors((prev) => ({ ...prev, [field]: "" }));
+    setAccountMessage("");
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    const nextErrors = validateProfileForm({
-      username: formData.username,
-      email: formData.email,
-    });
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) {
-      setFormMessage("Please fix the errors before submitting.");
-      return;
-    }
-
-    setIsSaving(true);
-    setFormMessage("");
-    try {
-      const payload = {
-        username: formData.username,
-        email: formData.email,
-      };
-      if (flags.is_designer) {
-        payload.experience = formData.experience;
-      }
-      if (flags.is_vendor) {
-        payload.company_name = formData.company_name;
-      }
-
-      const response = await updateProfile(payload);
-      const profile = response?.data ?? {};
-      updateUser(profile);
-      setFormData({
-        username: profile.username ?? "",
-        email: profile.email ?? "",
-        experience: profile.experience ?? "",
-        company_name: profile.company_name ?? "",
-      });
-      setFlags({
-        is_customer: Boolean(profile.is_customer),
-        is_designer: Boolean(profile.is_designer),
-        is_vendor: Boolean(profile.is_vendor),
-      });
-      success("Profile updated successfully.");
-    } catch (err) {
-      const message =
-        err?.response?.data?.detail ||
-        err?.response?.data?.message ||
-        "Profile update failed. Please try again.";
-      setFormMessage(message);
-      notifyError(message);
-    } finally {
-      setIsSaving(false);
-    }
+  function updatePasswordField(field, value) {
+    setPasswords((prev) => ({ ...prev, [field]: value }));
+    setPasswordErrors((prev) => ({ ...prev, [field]: "" }));
+    setPasswordMessage("");
   }
 
   function roleLabel() {
     if (user?.role === ROLES.DESIGNER) return "Designer / Carpenter";
     if (user?.role === ROLES.CUSTOMER) return "Customer";
-    if (user?.role === ROLES.VENDOR) return "Vendor";
-    return user?.role || "N/A";
+    if (user?.role === ROLES.VENDOR) return "Vendor / Supplier";
+    return user?.role || "—";
+  }
+
+  const canEditProfile = flags.is_designer || flags.is_vendor;
+
+  async function handleAccountSubmit(e) {
+    e.preventDefault();
+    if (!canEditProfile) return;
+
+    setSavingAccount(true);
+    setAccountMessage("");
+    try {
+      const payload = {};
+      if (flags.is_designer) {
+        payload.experience = account.experience;
+      }
+      if (flags.is_vendor) {
+        payload.company_name = account.company_name.trim();
+      }
+
+      const { data: profile } = await updateProfile(payload);
+      updateUser(profile);
+      setAccount({
+        username: profile.username ?? "",
+        email: profile.email ?? "",
+        experience: profile.experience ?? "",
+        company_name: profile.company_name ?? "",
+      });
+      success("Account details updated.");
+    } catch (err) {
+      const fieldErrors = mapApiFieldErrors(err?.response?.data);
+      if (Object.keys(fieldErrors).length) {
+        setAccountErrors(fieldErrors);
+      }
+      const message = getApiErrorMessage(err, "Could not update account.");
+      setAccountMessage(message);
+      notifyError(message);
+    } finally {
+      setSavingAccount(false);
+    }
+  }
+
+  async function handlePasswordSubmit(e) {
+    e.preventDefault();
+    const nextErrors = validatePasswordChangeForm(passwords);
+    setPasswordErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      setPasswordMessage("Please fix the errors below.");
+      return;
+    }
+
+    setSavingPassword(true);
+    setPasswordMessage("");
+    try {
+      await changePassword({
+        current_password: passwords.currentPassword,
+        new_password: passwords.newPassword,
+        new_password_confirm: passwords.confirmPassword,
+      });
+      setPasswords({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      success("Password updated successfully.");
+    } catch (err) {
+      const fieldErrors = mapApiFieldErrors(err?.response?.data);
+      const mapped = {};
+      if (fieldErrors.current_password) {
+        mapped.currentPassword = fieldErrors.current_password;
+      }
+      if (fieldErrors.new_password) {
+        mapped.newPassword = fieldErrors.new_password;
+      }
+      if (fieldErrors.new_password_confirm) {
+        mapped.confirmPassword = fieldErrors.new_password_confirm;
+      }
+      if (Object.keys(mapped).length) {
+        setPasswordErrors(mapped);
+      }
+      const message = getApiErrorMessage(err, "Could not update password.");
+      setPasswordMessage(message);
+      notifyError(message);
+    } finally {
+      setSavingPassword(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="max-w-2xl">
+        <p className="text-sm text-ink-muted">Loading your profile…</p>
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-xl">
-      <Card>
-        <h1 className="text-2xl font-semibold tracking-tight">Profile</h1>
-        <p className="mt-2 text-sm text-gray-500">
-          View and update your account details.
+    <div className="max-w-2xl space-y-8">
+      <div>
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-heritage">
+          Account settings
+        </h1>
+        <p className="mt-2 text-sm text-ink-muted leading-relaxed">
+          View your account details and update your password or profile information.
         </p>
+      </div>
 
-        {isLoading ? (
-          <p className="mt-6 text-sm text-gray-500">Loading profile...</p>
-        ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <Input
-              label="Username"
-              value={formData.username}
-              onChange={(e) => updateField("username", e.target.value)}
-              placeholder="Your username"
-            />
-            {errors.username && (
-              <p className="text-sm text-red-600" role="alert">
-                {errors.username}
-              </p>
-            )}
+      <ProfileSection
+        title="Account details"
+        description="Username and email are set when you register and cannot be changed here."
+      >
+        <form onSubmit={handleAccountSubmit} className="space-y-4" noValidate>
+          <ReadOnlyField
+            label="Username"
+            value={account.username}
+            hint="Used to sign in."
+          />
+          <ReadOnlyField
+            label="Email address"
+            value={account.email}
+            hint="Used for account-related communication."
+          />
+          <ReadOnlyField label="Account type" value={roleLabel()} />
 
-            <Input
-              label="Email"
-              type="email"
-              value={formData.email}
-              onChange={(e) => updateField("email", e.target.value)}
-              placeholder="name@example.com"
-            />
-            {errors.email && (
-              <p className="text-sm text-red-600" role="alert">
-                {errors.email}
-              </p>
-            )}
-
+          {flags.is_designer && (
             <div className="space-y-1">
-              <label className="block text-sm font-medium text-gray-700">
-                Role
+              <label className="block text-sm font-medium text-ink-muted">
+                Professional experience
               </label>
-              <p className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-                {roleLabel()}
-              </p>
+              <textarea
+                value={account.experience}
+                onChange={(e) => updateAccountField("experience", e.target.value)}
+                rows={4}
+                className={textareaClass}
+                placeholder="Tell customers about your background and specialties…"
+              />
+              {accountErrors.experience && (
+                <p className="text-sm text-red-700" role="alert">
+                  {accountErrors.experience}
+                </p>
+              )}
             </div>
+          )}
 
-            {flags.is_designer && (
-              <div className="space-y-1">
-                <label className="block text-sm font-medium text-gray-700">
-                  Experience
-                </label>
-                <textarea
-                  value={formData.experience}
-                  onChange={(e) => updateField("experience", e.target.value)}
-                  rows={4}
-                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
-                  placeholder="Describe your experience"
-                />
-              </div>
-            )}
-
-            {flags.is_vendor && (
+          {flags.is_vendor && (
+            <>
               <Input
                 label="Company name"
-                value={formData.company_name}
-                onChange={(e) => updateField("company_name", e.target.value)}
-                placeholder="Your company"
+                value={account.company_name}
+                onChange={(e) => updateAccountField("company_name", e.target.value)}
+                placeholder="Your business name"
               />
-            )}
+              {accountErrors.company_name && (
+                <p className="text-sm text-red-700" role="alert">
+                  {accountErrors.company_name}
+                </p>
+              )}
+            </>
+          )}
 
-            {formMessage && (
-              <p className="text-sm text-red-700" role="alert">
-                {formMessage}
-              </p>
-            )}
+          {accountMessage && (
+            <p className="text-sm text-red-700" role="alert">
+              {accountMessage}
+            </p>
+          )}
 
+          {canEditProfile && (
             <div className="pt-2">
-              <Button type="submit" disabled={isSaving}>
-                {isSaving ? "Saving..." : "Save changes"}
+              <Button type="submit" disabled={savingAccount}>
+                {savingAccount ? "Saving…" : "Save changes"}
               </Button>
             </div>
-          </form>
-        )}
-      </Card>
+          )}
+        </form>
+      </ProfileSection>
+
+      <ProfileSection
+        title="Password & security"
+        description="Choose a strong password you do not use on other sites."
+      >
+        <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate>
+          <Input
+            label="Current password"
+            name="current-password"
+            type="password"
+            autoComplete="current-password"
+            value={passwords.currentPassword}
+            onChange={(e) => updatePasswordField("currentPassword", e.target.value)}
+            placeholder="••••••••"
+          />
+          {passwordErrors.currentPassword && (
+            <p className="text-sm text-red-700" role="alert">
+              {passwordErrors.currentPassword}
+            </p>
+          )}
+
+          <Input
+            label="New password"
+            name="new-password"
+            type="password"
+            autoComplete="new-password"
+            value={passwords.newPassword}
+            onChange={(e) => updatePasswordField("newPassword", e.target.value)}
+            placeholder="At least 8 characters"
+            hint="Use at least 8 characters with letters and numbers."
+          />
+          {passwordErrors.newPassword && (
+            <p className="text-sm text-red-700" role="alert">
+              {passwordErrors.newPassword}
+            </p>
+          )}
+
+          <Input
+            label="Confirm new password"
+            name="confirm-password"
+            type="password"
+            autoComplete="new-password"
+            value={passwords.confirmPassword}
+            onChange={(e) => updatePasswordField("confirmPassword", e.target.value)}
+            placeholder="Repeat new password"
+          />
+          {passwordErrors.confirmPassword && (
+            <p className="text-sm text-red-700" role="alert">
+              {passwordErrors.confirmPassword}
+            </p>
+          )}
+
+          {passwordMessage && (
+            <p className="text-sm text-red-700" role="alert">
+              {passwordMessage}
+            </p>
+          )}
+
+          <div className="pt-2">
+            <Button type="submit" disabled={savingPassword}>
+              {savingPassword ? "Updating…" : "Update password"}
+            </Button>
+          </div>
+        </form>
+      </ProfileSection>
     </div>
   );
 }

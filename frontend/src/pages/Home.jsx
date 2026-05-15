@@ -47,7 +47,7 @@ function Home() {
             alt=""
             width={176}
             height={176}
-            className="relative z-10 mx-auto h-28 w-28 sm:h-36 sm:w-36 md:h-40 md:w-40 object-contain mix-blend-lighten drop-shadow-[0_6px_20px_rgba(0,0,0,0.25)]"
+            className="mx-auto h-28 w-28 sm:h-36 sm:w-36 md:h-40 md:w-40 object-contain drop-shadow-[0_6px_24px_rgba(0,0,0,0.35)]"
             decoding="async"
           />
           <h1 id="hero-heading" className="sr-only">
@@ -58,8 +58,8 @@ function Home() {
           </p>
           <p className="mt-6 text-base sm:text-lg text-stone-300/90 max-w-2xl mx-auto leading-relaxed font-light">
             AI-assisted interior design: match tiles to your vision, preview
-            furniture in your space, and collaborate with designers — grounded in
-            one calm workspace.
+            furniture in your space, and collaborate with designers — grounded
+            in one calm workspace.
           </p>
           {!isAuthenticated ? (
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
@@ -96,8 +96,8 @@ function Home() {
                 furniture picks you can trace back to products.
               </StatBlock>
               <StatBlock figure="03" title="Designer bridge">
-                Post a brief, review offers, and move forward with a single chosen
-                proposal — without losing the thread.
+                Post a brief, review offers, and move forward with a single
+                chosen proposal — without losing the thread.
               </StatBlock>
               <StatBlock figure="∞" title="One destination">
                 Tiles, ideas, and people in one flow — less switching, more
@@ -150,112 +150,118 @@ function Home() {
               Explore the platform
             </h2>
             <p className="text-center text-ink-muted text-sm max-w-xl mx-auto mb-12">
-              For homeowners, designers, and suppliers — use what you need today.
+              For homeowners, designers, and suppliers — use what you need
+              today.
             </p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-          <Card>
-            <h3 className="text-lg font-semibold text-heritage tracking-tight">
-              AI tile matching
-            </h3>
-            <p className="mt-3 text-sm text-ink-muted leading-relaxed">
-              Upload a tile photo and see visually similar products from the
-              catalog, ranked by match strength.
-            </p>
-            {isAuthenticated ? (
-              <Link to="/tile-matching" className={linkClass}>
-                Open tile matching →
-              </Link>
-            ) : (
-              <p className="mt-4 text-sm text-ink-muted/80">
-                Log in to use this feature.
-              </p>
-            )}
-          </Card>
+              <Card>
+                <h3 className="text-lg font-semibold text-heritage tracking-tight">
+                  AI tile matching
+                </h3>
+                <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+                  Upload a tile photo and see visually similar products from the
+                  catalog, ranked by match strength.
+                </p>
+                {isAuthenticated ? (
+                  <Link to="/tile-matching" className={linkClass}>
+                    Open tile matching →
+                  </Link>
+                ) : (
+                  <p className="mt-4 text-sm text-ink-muted/80">
+                    Log in to use this feature.
+                  </p>
+                )}
+              </Card>
 
-          <Card>
-            <h3 className="text-lg font-semibold text-heritage tracking-tight">
-              Smart room ideas
-            </h3>
-            <p className="mt-3 text-sm text-ink-muted leading-relaxed">
-              Upload a room image, set style and budget, and get an AI-staged look
-              plus furniture picks from the catalog.
-            </p>
-            {isAuthenticated ? (
-              <Link to="/furniture-suggestions" className={linkClass}>
-                Open room ideas →
-              </Link>
-            ) : (
-              <p className="mt-4 text-sm text-ink-muted/80">
-                Log in to use this feature.
-              </p>
-            )}
-          </Card>
+              <Card>
+                <h3 className="text-lg font-semibold text-heritage tracking-tight">
+                  Smart room ideas
+                </h3>
+                <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+                  Upload a room image, set style and budget, and get an
+                  AI-staged look plus furniture picks from the catalog.
+                </p>
+                {isAuthenticated ? (
+                  <Link to="/furniture-suggestions" className={linkClass}>
+                    Open room ideas →
+                  </Link>
+                ) : (
+                  <p className="mt-4 text-sm text-ink-muted/80">
+                    Log in to use this feature.
+                  </p>
+                )}
+              </Card>
 
-          <Card>
-            <h3 className="text-lg font-semibold text-heritage tracking-tight">
-              Make my design
-            </h3>
-            <p className="mt-3 text-sm text-ink-muted leading-relaxed">
-              Customers post a brief and sketch; designers submit offers.
-              Customers choose one offer to move the project forward.
-            </p>
-            {isAuthenticated && isCustomer ? (
-              <div className="mt-4 flex flex-col gap-2">
-                <Link
-                  to="/make-my-design/customer"
-                  className="text-sm font-semibold text-accent-dim underline underline-offset-4 decoration-accent/40 hover:text-heritage"
-                >
-                  Customer dashboard →
-                </Link>
-                <Link
-                  to="/make-my-design/request"
-                  className="text-sm font-semibold text-accent-dim underline underline-offset-4 decoration-accent/40 hover:text-heritage"
-                >
-                  New design request →
-                </Link>
-              </div>
-            ) : isAuthenticated && isDesigner ? (
-              <Link to="/make-my-design/designer" className={linkClass}>
-                Designer dashboard →
-              </Link>
-            ) : isAuthenticated ? (
-              <p className="mt-4 text-sm text-ink-muted/80">
-                This flow is for customers and designers. Suppliers can use the
-                supplier hub; check the header.
-              </p>
-            ) : (
-              <p className="mt-4 text-sm text-ink-muted/80">
-                Sign up as a customer, designer, or supplier to use this
-                marketplace.
-              </p>
-            )}
-          </Card>
+              <Card>
+                <h3 className="text-lg font-semibold text-heritage tracking-tight">
+                  Make my design
+                </h3>
+                <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+                  Customers post a brief and sketch; designers submit offers.
+                  Customers choose one offer to move the project forward.
+                </p>
+                {isAuthenticated && isCustomer ? (
+                  <div className="mt-4 flex flex-col gap-2">
+                    <Link
+                      to="/make-my-design/customer"
+                      className="text-sm font-semibold text-accent-dim underline underline-offset-4 decoration-accent/40 hover:text-heritage"
+                    >
+                      Customer dashboard →
+                    </Link>
+                    <Link
+                      to="/make-my-design/request"
+                      className="text-sm font-semibold text-accent-dim underline underline-offset-4 decoration-accent/40 hover:text-heritage"
+                    >
+                      New design request →
+                    </Link>
+                  </div>
+                ) : isAuthenticated && isDesigner ? (
+                  <Link to="/make-my-design/designer" className={linkClass}>
+                    Designer dashboard →
+                  </Link>
+                ) : isAuthenticated ? (
+                  <p className="mt-4 text-sm text-ink-muted/80">
+                    This flow is for customers and designers. Suppliers can use
+                    the supplier hub; check the header.
+                  </p>
+                ) : (
+                  <p className="mt-4 text-sm text-ink-muted/80">
+                    Sign up as a customer, designer, or supplier to use this
+                    marketplace.
+                  </p>
+                )}
+              </Card>
 
-          <Card>
-            <h3 className="text-lg font-semibold text-heritage tracking-tight">
-              Supplier hub
-            </h3>
-            <p className="mt-3 text-sm text-ink-muted leading-relaxed">
-              Vendors and showrooms can manage how their business appears and
-              explore the same discovery tools customers use.
-            </p>
-            {isAuthenticated && isVendor ? (
-              <Link to="/vendor" className={linkClass}>
-                Open supplier workspace →
-              </Link>
-            ) : isAuthenticated ? (
-              <p className="mt-4 text-sm text-ink-muted/80">
-                Signed in as {isCustomer ? "a customer" : isDesigner ? "a designer" : "this account"}.
-                Register a supplier account to unlock this hub.
-              </p>
-            ) : (
-              <Link to="/signup" className={linkClass}>
-                Sign up as a supplier →
-              </Link>
-            )}
-          </Card>
-        </div>
+              <Card>
+                <h3 className="text-lg font-semibold text-heritage tracking-tight">
+                  Supplier hub
+                </h3>
+                <p className="mt-3 text-sm text-ink-muted leading-relaxed">
+                  Vendors and showrooms can manage how their business appears
+                  and explore the same discovery tools customers use.
+                </p>
+                {isAuthenticated && isVendor ? (
+                  <Link to="/vendor" className={linkClass}>
+                    Open supplier workspace →
+                  </Link>
+                ) : isAuthenticated ? (
+                  <p className="mt-4 text-sm text-ink-muted/80">
+                    Signed in as{" "}
+                    {isCustomer
+                      ? "a customer"
+                      : isDesigner
+                        ? "a designer"
+                        : "this account"}
+                    . Register a supplier account to unlock this hub.
+                  </p>
+                ) : (
+                  <Link to="/signup" className={linkClass}>
+                    Sign up as a supplier →
+                  </Link>
+                )}
+              </Card>
+            </div>
           </>
         )}
       </section>
