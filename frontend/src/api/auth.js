@@ -20,11 +20,11 @@ export function buildUserFromBackend(rawUser = {}) {
 }
 
 export const loginUser = ({ username, password }) => {
-  return api.post("/auth/login/", { username, password });
+  return api.post("/api/auth/login/", { username, password });
 };
 
 export const getMe = () => {
-  return api.get("/auth/me/");
+  return api.get("/api/auth/me/");
 };
 
 /*
@@ -35,5 +35,5 @@ Example endpoint:
 POST /api/register
 */
 export const registerUser = (userData) => {
-  return api.post("/auth/register/", userData);
+  return api.post("/api/auth/register/", userData);
 };

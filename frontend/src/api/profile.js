@@ -8,7 +8,7 @@ Backend example:
 GET /api/profile
 */
 export const getProfile = () => {
-  return api.get("/auth/profile/");
+  return api.get("/api/auth/profile/");
 };
 
 /*
@@ -18,5 +18,5 @@ Backend example:
 PUT /api/profile
 */
 export const updateProfile = (profileData) => {
-  return api.put("/auth/profile/", profileData);
+  return api.put("/api/auth/profile/", profileData);
 };

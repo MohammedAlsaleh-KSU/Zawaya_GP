@@ -1,7 +1,7 @@
 // Import shared axios instance
 import api from "./axios";
 
-const SERVICES = "/services";
+const SERVICES = "/api/services";
 
 /*
 Tile similarity search — multipart form field "image"
