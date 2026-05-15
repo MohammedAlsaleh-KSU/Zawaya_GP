@@ -341,36 +341,50 @@ class GenerateRoomImageView(APIView):
         if not room_image:
             return Response({'error': 'No image provided.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        sofa_limit    = float(budget) * 0.60 if budget else None
-        cabinet_limit = float(budget) * 0.25 if budget else None
-        table_limit   = float(budget) * 0.20 if budget else None
-
+        # ── Build 7-item bundle using same logic as GenerateRoomBundleView ─────
+        budget_f = float(budget) if budget else 5000.0
+        bundle_view = GenerateRoomBundleView()
         base_qs = FurnitureItem.objects.filter(
             themes__name=theme,
             room_types__name=room_type
         )
-        bundle = []
-        if room_type == 'Living Room':
-            sofas = base_qs.filter(category='Sofas & armchairs')
-            if sofa_limit:
-                sofas = sofas.filter(price__lte=sofa_limit)
-            sofas = list(sofas)
-            anchor_item = random.choice(sofas) if sofas else None
-            if anchor_item:
-                bundle.append(anchor_item)
 
-            storage_qs = base_qs.filter(category__in=['TV & media furniture', 'Cabinets & cupboards'])
-            if cabinet_limit:
-                storage_qs = storage_qs.filter(price__lte=cabinet_limit)
-            if storage_qs.exists():
-                bundle.append(random.choice(list(storage_qs)))
+        def pick(category_filter, slot):
+            qs = base_qs.filter(**category_filter)
+            target = budget_f * GenerateRoomBundleView.BUDGET_SPLITS[slot]
+            return bundle_view._pick_near_budget(qs, target)
 
-            tables_qs = base_qs.filter(category__in=['Tables & desks', 'Chairs'])
-            if table_limit:
-                tables_qs = tables_qs.filter(price__lte=table_limit)
-            if tables_qs.exists():
-                bundle.append(random.choice(list(tables_qs)))
+        bundle_dict = {
+            'sofa':        pick({'category': 'Sofas & armchairs'}, 'sofa'),
+            'chair':       pick({'category': 'Chairs'}, 'chair'),
+            'large_table': pick({'image__icontains': 'tables/large'}, 'large_table'),
+            'small_table': pick({'image__icontains': 'tables/small'}, 'small_table'),
+            'cabinet':     pick({'category': 'Cabinets & cupboards'}, 'cabinet'),
+            'bookshelf':   pick({'category': 'Bookshelves'}, 'bookshelf'),
+            'carpet':      pick({'category': 'Carpets'}, 'carpet'),
+        }
 
+        # Vibe-check loop (max 3 rounds)
+        for _ in range(3):
+            passed, mismatched = bundle_view._vibe_check(bundle_dict, theme)
+            if passed or not mismatched:
+                break
+            cat_map = {
+                'sofa':        {'category': 'Sofas & armchairs'},
+                'chair':       {'category': 'Chairs'},
+                'large_table': {'image__icontains': 'tables/large'},
+                'small_table': {'image__icontains': 'tables/small'},
+                'cabinet':     {'category': 'Cabinets & cupboards'},
+                'bookshelf':   {'category': 'Bookshelves'},
+                'carpet':      {'category': 'Carpets'},
+            }
+            for slot in mismatched:
+                if slot in cat_map:
+                    new_item = pick(cat_map[slot], slot)
+                    if new_item:
+                        bundle_dict[slot] = new_item
+
+        bundle = [v for v in bundle_dict.values() if v]
         furniture_names = ", ".join([item.name for item in bundle])
 
         room_image.seek(0)
@@ -514,18 +528,15 @@ class GenerateRoomImageView(APIView):
             'furniture_placed': furniture_names,
             'selected_items': [
                 {
-                    'id': item.id,
-                    'name': item.name,
-                    'category': item.category,
-                    'price': float(item.price) if item.price is not None else None,
-                    'image_url': request.build_absolute_uri(item.image.url) if item.image else None,
-                    'vendor_name': (
-                        item.vendor.company_name
-                        if getattr(item, 'vendor_id', None) and item.vendor
-                        else None
-                    ),
+                    'id':          item.id,
+                    'slot':        slot,
+                    'name':        item.name,
+                    'category':    item.category,
+                    'price':       float(item.price) if item.price is not None else None,
+                    'image_url':   request.build_absolute_uri(item.image.url) if item.image else None,
+                    'vendor_name': item.vendor.company_name if getattr(item, 'vendor_id', None) and item.vendor else None,
                 }
-                for item in bundle
+                for slot, item in bundle_dict.items() if item
             ]
         }, status=status.HTTP_200_OK)
 
