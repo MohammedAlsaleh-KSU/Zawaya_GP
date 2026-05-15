@@ -1,7 +1,7 @@
 // Import axios instance
 import api from "./axios";
 
-const SERVICES = "/services";
+const SERVICES = "/api/services";
 
 /*
 Create a new design request (multipart FormData: sketch_image, description, budget)

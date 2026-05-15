@@ -1,7 +1,7 @@
 // Import the shared axios instance
 import api from "./axios";
 
-const SERVICES = "/services";
+const SERVICES = "/api/services";
 
 /*
 Submit an offer for a design request
