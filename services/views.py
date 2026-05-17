@@ -183,6 +183,24 @@ class TileMatchView(APIView):
             if len(unique_matches) == 10:
                 break
 
+        # Two-stage: the top-10 ABOVE are chosen purely by visual similarity
+        # (unchanged). Now RE-RANK only those 10 by color closeness to the
+        # query, so same-look tiles surface in the most color-faithful order.
+        # Uses the engine's cached Lab-thumbnail descriptors (Euclidean dist).
+        try:
+            if _te._color_hists is not None:
+                _q_color = _te._extract_color_hist(image_bytes)
+
+                def _color_dist(m):
+                    p = _idpos.get(int(m['tile_id']))
+                    if p is None:
+                        return float('inf')
+                    return float(_np.linalg.norm(_te._color_hists[p] - _q_color))
+
+                unique_matches.sort(key=_color_dist)
+        except Exception:
+            pass  # color index unavailable -> keep visual order
+
         results = []
         for rank, match in enumerate(unique_matches, start=1):
             tile = match['tile']
