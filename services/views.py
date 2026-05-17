@@ -159,14 +159,27 @@ class TileMatchView(APIView):
                 'note': 'Showing catalog samples — similarity search unavailable.'
             }, status=status.HTTP_200_OK)
 
-        # Deduplicate — keep only the best match per unique tile name
-        seen_names = set()
+        # Deduplicate by VISUAL content, not name. Catalog names are generic
+        # ("Marble (Marble)"), so name-dedup both missed near-identical photos
+        # AND wrongly collapsed genuinely different tiles. Instead: walk matches
+        # best-first and skip any whose embedding is near-identical (cosine >
+        # DEDUP_COS) to an already-chosen result. Embeddings are L2-normalized,
+        # so dot product == cosine.
+        import numpy as _np
+        import services.tile_engine as _te
+        DEDUP_COS = 0.985
+        _idpos = {int(t): i for i, t in enumerate(_te._tile_ids)} if _te._tile_ids is not None else {}
+        _chosen_vecs = []
         unique_matches = []
         for match in matches:
-            name = match['tile'].name
-            if name not in seen_names:
-                seen_names.add(name)
-                unique_matches.append(match)
+            pos = _idpos.get(int(match['tile_id']))
+            if pos is None:
+                continue
+            v = _te._embeddings[pos]
+            if any(float(_np.dot(v, c)) > DEDUP_COS for c in _chosen_vecs):
+                continue  # near-identical to an already-shown tile
+            _chosen_vecs.append(v)
+            unique_matches.append(match)
             if len(unique_matches) == 10:
                 break
 
