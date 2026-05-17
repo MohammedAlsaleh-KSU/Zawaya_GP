@@ -1,36 +1,48 @@
-# Core Framework
+# ZAWAYA — full dependency set.
+# Fresh setup (macOS / Linux / Windows):
+#   python -m venv venv
+#   source venv/bin/activate            (Windows: venv\Scripts\activate)
+#   pip install -r requirements.txt
+# Nothing else — DB dump + tile vector index + media are prebuilt.
+
+# ── Core Framework ────────────────────────────────────────────────
 Django==5.0.1
 djangorestframework==3.14.0
 
-# Database (MySQL)
+# ── Database (MySQL via pure-Python PyMySQL — config/__init__.py
+#    calls pymysql.install_as_MySQLdb(); NO mysqlclient needed, which
+#    avoids native-build failures on a fresh Mac) ───────────────────
 pymysql==1.1.0
+cryptography>=42.0.0            # PyMySQL MySQL-8 auth; >=42 ships wheels for py3.11-3.13 (no source build on Mac)
 
-# Authentication
+# ── Authentication ────────────────────────────────────────────────
 djangorestframework-simplejwt==5.3.1
 
-# Security & Environment
+# ── Security & Environment ────────────────────────────────────────
 django-cors-headers==4.3.1
 django-environ==0.11.2
 python-dotenv==1.0.1
-cryptography==41.0.3
 
-# Image Processing
+# ── Image Processing ──────────────────────────────────────────────
 Pillow>=11.0.0
 
-# AI — Gemini (room staging + furniture)
-google-genai
+# ── AI · Gemini (room staging + furniture vibe-check) ─────────────
+google-genai==1.73.1
 
-# AI — Tile Matching (DINOv2; NumPy top-k — avoids faiss+torch dual OpenMP on macOS)
+# ── AI · Tile Matching (DINOv2 visual embeddings) ─────────────────
+# torch/torchvision intentionally UNPINNED: pip auto-selects the
+# correct per-OS wheel (CPU/MPS build on macOS, no CUDA tag). The
+# prebuilt .npy index is model-driven, not torch-version-driven, so
+# any recent torch produces compatible query embeddings.
+# Runtime nearest-neighbour uses NumPy (not faiss) on purpose —
+# faiss + torch load two OpenMP runtimes and hard-crash on macOS.
 torch
 torchvision
-transformers
-numpy
+transformers==5.7.0
+numpy>=2.0,<3
 
-# Tile catalog image downloader (optional — only needed to re-import tiles)
-icrawler
-
-#Railway hosting 
+# ── Production hosting (Railway; harmless to install on Mac —
+#    pure-Python, not used by the local demo) ───────────────────────
 gunicorn
 whitenoise
 dj-database-url
-mysqlclient

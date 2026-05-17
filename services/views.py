@@ -113,16 +113,51 @@ class TileMatchView(APIView):
         image_bytes = tile_image.read()
 
         try:
-            from services.tile_engine import search
+            from services.tile_engine import search, load_index
             # Fetch extra candidates so deduplication still yields 10 unique types
             matches = search(image_bytes, k=60)
         except RuntimeError as e:
-            return Response({'error': str(e)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            # Index not built yet — return helpful message instead of crash
+            tile_count = TileProduct.objects.count()
+            if tile_count == 0:
+                return Response(
+                    {'error': 'Tile catalog is empty. Please contact support.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE
+                )
+            return Response(
+                {'error': 'Tile index not ready. Please try again in a moment.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
         except Exception as e:
             return Response({'error': f'Tile matching failed: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         if not matches:
-            return Response({'error': 'No tiles in catalog. Please check back later.'}, status=status.HTTP_404_NOT_FOUND)
+            # Fallback: return all tiles sorted by category if search returns nothing
+            fallback_tiles = TileProduct.objects.filter(image__isnull=False)[:10]
+            if not fallback_tiles:
+                return Response(
+                    {'error': 'No tiles in catalog. Please contact support.'},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            return Response({
+                'results': [
+                    {
+                        'rank': i + 1,
+                        'similarity': 0.0,
+                        'tile': {
+                            'id':        t.id,
+                            'name':      t.name,
+                            'category':  t.category,
+                            'color':     t.color,
+                            'price':     float(t.price) if t.price else None,
+                            'supplier':  t.supplier,
+                            'image_url': request.build_absolute_uri(t.image.url),
+                        }
+                    }
+                    for i, t in enumerate(fallback_tiles)
+                ],
+                'note': 'Showing catalog samples — similarity search unavailable.'
+            }, status=status.HTTP_200_OK)
 
         # Deduplicate — keep only the best match per unique tile name
         seen_names = set()
@@ -256,16 +291,31 @@ class GenerateRoomBundleView(APIView):
             target = budget * self.BUDGET_SPLITS[slot]
             return self._pick_near_budget(qs, target)
 
+        # ── Fallback: if theme/room filter returns nothing, widen to all items ─
+        def pick_with_fallback(category_filter, slot):
+            item = pick(category_filter, slot)
+            if item is None:
+                # Widen — drop theme/room filter, keep only category
+                qs = FurnitureItem.objects.filter(**category_filter)
+                target = budget * self.BUDGET_SPLITS[slot]
+                item = self._pick_near_budget(qs, target)
+            return item
+
         # ── Initial selection ────────────────────────────────────────────────
         bundle = {
-            'sofa':        pick({'category': 'Sofas & armchairs'}, 'sofa'),
-            'chair':       pick({'category': 'Chairs'}, 'chair'),
-            'large_table': pick({'image__icontains': 'tables/large'}, 'large_table'),
-            'small_table': pick({'image__icontains': 'tables/small'}, 'small_table'),
-            'cabinet':     pick({'category': 'Cabinets & cupboards'}, 'cabinet'),
-            'bookshelf':   pick({'category': 'Bookshelves'}, 'bookshelf'),
-            'carpet':      pick({'category': 'Carpets'}, 'carpet'),
+            'sofa':        pick_with_fallback({'category': 'Sofas & armchairs'}, 'sofa'),
+            'chair':       pick_with_fallback({'category': 'Chairs'}, 'chair'),
+            'large_table': pick_with_fallback({'image__icontains': 'tables/large'}, 'large_table'),
+            'small_table': pick_with_fallback({'image__icontains': 'tables/small'}, 'small_table'),
+            'cabinet':     pick_with_fallback({'category': 'Cabinets & cupboards'}, 'cabinet'),
+            'bookshelf':   pick_with_fallback({'category': 'Bookshelves'}, 'bookshelf'),
+            'carpet':      pick_with_fallback({'category': 'Carpets'}, 'carpet'),
         }
+
+        # ── Hard fallback: if still None, warn but don't crash ───────────────
+        missing = [slot for slot, item in bundle.items() if item is None]
+        if missing:
+            print(f'[BundleView] Warning: no items found for slots: {missing}')
 
         # ── Vibe-check loop (max 3 rounds) ───────────────────────────────────
         vibe_rounds = 0
