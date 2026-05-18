@@ -183,37 +183,7 @@ class TileMatchView(APIView):
             if len(unique_matches) == 10:
                 break
 
-        # Two-stage: the top-10 ABOVE are chosen purely by visual similarity
-        # (unchanged). Now RE-RANK those 10 by OVERALL COLOUR closeness to the
-        # query — each tile's robust mean colour in true CIE-Lab, compared by
-        # ΔE. "Same overall colour as mine", not a colour-distribution match.
-        # Blended so a strong visual match is never buried by colour:
-        #   blended = VIS_W * visual + COL_W * overall_colour   (both 0..1)
-        VIS_W, COL_W = 0.65, 0.35
-        try:
-            _q_color = _te.overall_color(image_bytes)
-
-            def _color_sim(m):
-                try:
-                    with open(m['tile'].image.path, 'rb') as _f:
-                        return _te.overall_color_sim(_q_color,
-                                                     _te.overall_color(_f.read()))
-                except Exception:
-                    return 0.0
-
-            def _blended(m):
-                vis = float(m['similarity']) / 100.0   # visual match 0..1
-                return VIS_W * vis + COL_W * _color_sim(m)
-
-            # ANCHOR rank 1 = the single best visual match (matches arrive in
-            # visual order, so unique_matches[0] is it). It must never be
-            # color-demoted. Re-rank only slots 2..N by the visual+color blend.
-            if len(unique_matches) > 2:
-                _head = unique_matches[0]
-                _tail = sorted(unique_matches[1:], key=_blended, reverse=True)
-                unique_matches = [_head] + _tail
-        except Exception:
-            pass  # any failure -> keep pure visual order
+        # Pure visual similarity order (DINOv2 cosine) — no colour re-rank.
 
         results = []
         for rank, match in enumerate(unique_matches, start=1):
