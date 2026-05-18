@@ -213,7 +213,13 @@ class TileMatchView(APIView):
                 vis = float(m['similarity']) / 100.0   # visual match 0..1
                 return VIS_W * vis + COL_W * _color_sim(m)
 
-            unique_matches.sort(key=_blended, reverse=True)
+            # ANCHOR rank 1 = the single best visual match (matches arrive in
+            # visual order, so unique_matches[0] is it). It must never be
+            # color-demoted. Re-rank only slots 2..N by the visual+color blend.
+            if len(unique_matches) > 2:
+                _head = unique_matches[0]
+                _tail = sorted(unique_matches[1:], key=_blended, reverse=True)
+                unique_matches = [_head] + _tail
         except Exception:
             pass  # any failure -> keep pure visual order
 
