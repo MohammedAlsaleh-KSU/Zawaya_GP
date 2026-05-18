@@ -117,6 +117,56 @@ def _extract_color_hist(image_bytes: bytes) -> np.ndarray:
     return desc.astype(np.float32)
 
 
+# ── Position-independent color signature (used to RE-RANK the top 10) ──────────
+# Proper CIE-Lab joint (a,b) chroma histogram + coarse lightness histogram.
+# Position-independent (it's a distribution, not a grid) and computed in true
+# perceptual Lab — measures "same palette in similar proportions" regardless of
+# where the veining/pattern sits. Compare two signatures with histogram
+# intersection: sum(min(p, q)) -> 1.0 identical, 0.0 disjoint.
+_AB_BINS = 16          # (a,b) chroma grid
+_AB_RANGE = 80.0       # clip a,b to [-80, 80] (covers real surface colors)
+_L_BINS = 8            # coarse lightness
+_CHROMA_MIX = 0.80     # color family weighted over brightness in the signature
+
+_SRGB_TO_XYZ = np.array([[0.4124, 0.3576, 0.1805],
+                         [0.2126, 0.7152, 0.0722],
+                         [0.0193, 0.1192, 0.9505]], dtype=np.float32)
+_D65 = np.array([0.95047, 1.0, 1.08883], dtype=np.float32)
+
+
+def color_signature(image_bytes: bytes) -> np.ndarray:
+    """Normalized [ 0.8*(a,b)-chroma-hist | 0.2*L-hist ] in true CIE-Lab.
+    Sums to 1.0; compare two with histogram intersection (np.minimum().sum())."""
+    img = (PILImage.open(io.BytesIO(image_bytes)).convert('RGB')
+           .resize((96, 96), PILImage.LANCZOS))
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    xyz = (lin.reshape(-1, 3) @ _SRGB_TO_XYZ.T) / _D65
+    e, k = 0.008856, 903.3
+    f = np.where(xyz > e, np.cbrt(xyz), (k * xyz + 16) / 116.0)
+    L = 116.0 * f[:, 1] - 16.0
+    a = 500.0 * (f[:, 0] - f[:, 1])
+    b = 200.0 * (f[:, 1] - f[:, 2])
+
+    ai = np.clip(((a + _AB_RANGE) / (2 * _AB_RANGE) * _AB_BINS), 0, _AB_BINS - 1).astype(np.int32)
+    bi = np.clip(((b + _AB_RANGE) / (2 * _AB_RANGE) * _AB_BINS), 0, _AB_BINS - 1).astype(np.int32)
+    ab = np.zeros(_AB_BINS * _AB_BINS, dtype=np.float32)
+    np.add.at(ab, ai * _AB_BINS + bi, 1.0)
+    ab /= max(float(ab.sum()), 1e-6)
+
+    li = np.clip((L / 100.0 * _L_BINS), 0, _L_BINS - 1).astype(np.int32)
+    lh = np.zeros(_L_BINS, dtype=np.float32)
+    np.add.at(lh, li, 1.0)
+    lh /= max(float(lh.sum()), 1e-6)
+
+    return np.concatenate([ab * _CHROMA_MIX, lh * (1.0 - _CHROMA_MIX)]).astype(np.float32)
+
+
+def color_intersection(sig_a: np.ndarray, sig_b: np.ndarray) -> float:
+    """Histogram intersection of two color_signature() vectors -> [0, 1]."""
+    return float(np.minimum(sig_a, sig_b).sum())
+
+
 
 def _load_model():
     global _processor, _model

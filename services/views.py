@@ -184,22 +184,25 @@ class TileMatchView(APIView):
                 break
 
         # Two-stage: the top-10 ABOVE are chosen purely by visual similarity
-        # (unchanged). Now RE-RANK only those 10 by color closeness to the
-        # query, so same-look tiles surface in the most color-faithful order.
-        # Uses the engine's cached Lab-thumbnail descriptors (Euclidean dist).
+        # (unchanged). Now RE-RANK only those 10 by COLOR closeness to the
+        # query — position-independent CIE-Lab (a,b) chroma histogram compared
+        # by intersection. Only 11 tiny images are scored (query + 10), so
+        # this is computed live; no cache, no index change.
         try:
-            if _te._color_hists is not None:
-                _q_color = _te._extract_color_hist(image_bytes)
+            _q_sig = _te.color_signature(image_bytes)
 
-                def _color_dist(m):
-                    p = _idpos.get(int(m['tile_id']))
-                    if p is None:
-                        return float('inf')
-                    return float(_np.linalg.norm(_te._color_hists[p] - _q_color))
+            def _color_score(m):
+                tile = m['tile']
+                try:
+                    with open(tile.image.path, 'rb') as _f:
+                        s = _te.color_signature(_f.read())
+                    return _te.color_intersection(_q_sig, s)
+                except Exception:
+                    return -1.0  # unreadable -> sink to bottom
 
-                unique_matches.sort(key=_color_dist)
+            unique_matches.sort(key=_color_score, reverse=True)  # most color-similar first
         except Exception:
-            pass  # color index unavailable -> keep visual order
+            pass  # any failure -> keep visual order
 
         results = []
         for rank, match in enumerate(unique_matches, start=1):
