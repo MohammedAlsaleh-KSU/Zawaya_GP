@@ -188,33 +188,34 @@ class TileMatchView(APIView):
         # query — position-independent CIE-Lab (a,b) chroma histogram compared
         # by intersection. Only 11 tiny images are scored (query + 10), so
         # this is computed live; no cache, no index change.
+        # Re-rank the 10 by a BLEND: visual stays primary so the best
+        # look/texture match is never buried, color only refines the order.
+        #   blended = VIS_W * visual + COL_W * color   (both normalized 0..1)
+        VIS_W, COL_W = 0.65, 0.35
         try:
             _q_white = _te.white_signature(image_bytes)
-            if _te.is_near_white(_q_white):
-                # NEAR-WHITE query → specialized undertone/brightness/veining
-                # metric (the global histogram can't separate whites).
-                def _white_key(m):
-                    try:
-                        with open(m['tile'].image.path, 'rb') as _f:
-                            s = _te.white_signature(_f.read())
-                        return _te.white_distance(s, _q_white)   # lower = better
-                    except Exception:
-                        return float('inf')
-                unique_matches.sort(key=_white_key)
-            else:
-                # COLORED query → CIE-Lab (a,b) chroma-histogram intersection.
-                _q_sig = _te.color_signature(image_bytes)
+            _near_white = _te.is_near_white(_q_white)
+            _q_sig = None if _near_white else _te.color_signature(image_bytes)
 
-                def _color_score(m):
-                    try:
-                        with open(m['tile'].image.path, 'rb') as _f:
-                            s = _te.color_signature(_f.read())
-                        return _te.color_intersection(_q_sig, s)
-                    except Exception:
-                        return -1.0
-                unique_matches.sort(key=_color_score, reverse=True)
+            def _color_sim(m):
+                """Color similarity in [0,1] — white path or chroma path."""
+                try:
+                    with open(m['tile'].image.path, 'rb') as _f:
+                        raw = _f.read()
+                except Exception:
+                    return 0.0
+                if _near_white:
+                    d = _te.white_distance(_te.white_signature(raw), _q_white)
+                    return 1.0 / (1.0 + d)            # d=0→1, decays smoothly
+                return _te.color_intersection(_q_sig, _te.color_signature(raw))
+
+            def _blended(m):
+                vis = float(m['similarity']) / 100.0   # visual match 0..1
+                return VIS_W * vis + COL_W * _color_sim(m)
+
+            unique_matches.sort(key=_blended, reverse=True)
         except Exception:
-            pass  # any failure -> keep visual order
+            pass  # any failure -> keep pure visual order
 
         results = []
         for rank, match in enumerate(unique_matches, start=1):
