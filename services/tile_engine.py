@@ -32,8 +32,15 @@ try:
 except RuntimeError:
     pass
 
-# Use the GPU when a CUDA build of torch is present; fall back to CPU otherwise.
-_DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+# Device selection.
+#  - SERVING defaults to CPU on purpose: a CUDA context inside the Django dev
+#    server on Windows breaks with "[WinError 233] No process is on the other
+#    end of the pipe". CPU query embedding is ~1-2s — fine for serving, and
+#    it's what the macOS handoff uses anyway.
+#  - Index REBUILDS opt into the GPU with  TILE_GPU=1  (set only when running
+#    build_tile_index), which is fast and runs in a plain single process.
+_USE_GPU = os.environ.get('TILE_GPU') == '1' and torch.cuda.is_available()
+_DEVICE = torch.device('cuda' if _USE_GPU else 'cpu')
 
 # ── Model config ──────────────────────────────────────────────────────────────
 DINOV2_MODEL  = 'facebook/dinov2-base'
