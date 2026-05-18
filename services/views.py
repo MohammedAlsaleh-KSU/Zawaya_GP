@@ -189,18 +189,30 @@ class TileMatchView(APIView):
         # by intersection. Only 11 tiny images are scored (query + 10), so
         # this is computed live; no cache, no index change.
         try:
-            _q_sig = _te.color_signature(image_bytes)
+            _q_white = _te.white_signature(image_bytes)
+            if _te.is_near_white(_q_white):
+                # NEAR-WHITE query → specialized undertone/brightness/veining
+                # metric (the global histogram can't separate whites).
+                def _white_key(m):
+                    try:
+                        with open(m['tile'].image.path, 'rb') as _f:
+                            s = _te.white_signature(_f.read())
+                        return _te.white_distance(s, _q_white)   # lower = better
+                    except Exception:
+                        return float('inf')
+                unique_matches.sort(key=_white_key)
+            else:
+                # COLORED query → CIE-Lab (a,b) chroma-histogram intersection.
+                _q_sig = _te.color_signature(image_bytes)
 
-            def _color_score(m):
-                tile = m['tile']
-                try:
-                    with open(tile.image.path, 'rb') as _f:
-                        s = _te.color_signature(_f.read())
-                    return _te.color_intersection(_q_sig, s)
-                except Exception:
-                    return -1.0  # unreadable -> sink to bottom
-
-            unique_matches.sort(key=_color_score, reverse=True)  # most color-similar first
+                def _color_score(m):
+                    try:
+                        with open(m['tile'].image.path, 'rb') as _f:
+                            s = _te.color_signature(_f.read())
+                        return _te.color_intersection(_q_sig, s)
+                    except Exception:
+                        return -1.0
+                unique_matches.sort(key=_color_score, reverse=True)
         except Exception:
             pass  # any failure -> keep visual order
 

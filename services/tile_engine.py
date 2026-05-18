@@ -167,6 +167,68 @@ def color_intersection(sig_a: np.ndarray, sig_b: np.ndarray) -> float:
     return float(np.minimum(sig_a, sig_b).sum())
 
 
+# ── Specialized near-WHITE algorithm ──────────────────────────────────────────
+# Among white/near-neutral tiles the global chroma histogram is useless: every
+# tile's color mass collapses into the same 1-2 central (a,b) bins, so they all
+# look "equally similar". What actually separates white tiles is FINE detail the
+# histogram throws away:
+#   • undertone        — tiny mean (a,b): cream/ivory (+b) vs cool grey (−b) vs
+#                         pink (+a) vs green (−a). Measured at full float
+#                         precision, not 10-unit bins.
+#   • brightness        — mean L (bright white vs light grey)
+#   • veining contrast  — std(L) and dark-pixel fraction (clean slab vs heavily
+#                         veined / grouted white).
+# white_signature() returns those raw stats; white_distance() compares them with
+# weights that make undertone dominate (that's the whole game for whites).
+
+# A tile is "near white" if it is bright AND nearly achromatic.
+WHITE_L_MIN   = 78.0   # CIE-Lab L (0..100); white≈90+, light grey≈78-90
+WHITE_CHROMA_MAX = 15.0  # sqrt(mean_a^2 + mean_b^2)
+
+
+def _lab_arrays(image_bytes: bytes):
+    """Shared sRGB→true-CIE-Lab. Returns (L, a, b) flat float32 arrays."""
+    img = (PILImage.open(io.BytesIO(image_bytes)).convert('RGB')
+           .resize((96, 96), PILImage.LANCZOS))
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    lin = np.where(rgb <= 0.04045, rgb / 12.92, ((rgb + 0.055) / 1.055) ** 2.4)
+    xyz = (lin.reshape(-1, 3) @ _SRGB_TO_XYZ.T) / _D65
+    e, k = 0.008856, 903.3
+    f = np.where(xyz > e, np.cbrt(xyz), (k * xyz + 16) / 116.0)
+    L = 116.0 * f[:, 1] - 16.0
+    a = 500.0 * (f[:, 0] - f[:, 1])
+    b = 200.0 * (f[:, 1] - f[:, 2])
+    return L, a, b
+
+
+def white_signature(image_bytes: bytes) -> np.ndarray:
+    """Fine near-white descriptor: [mean_a, mean_b, mean_L, std_L, dark_frac]."""
+    L, a, b = _lab_arrays(image_bytes)
+    mean_L = float(L.mean())
+    dark_frac = float((L < (mean_L - 18.0)).mean())   # veining / grout density
+    return np.array([float(a.mean()), float(b.mean()),
+                     mean_L, float(L.std()), dark_frac], dtype=np.float32)
+
+
+def is_near_white(sig: np.ndarray) -> bool:
+    """True if a white_signature() is bright and nearly achromatic."""
+    mean_a, mean_b, mean_L = sig[0], sig[1], sig[2]
+    chroma = float(np.hypot(mean_a, mean_b))
+    return bool(mean_L >= WHITE_L_MIN and chroma <= WHITE_CHROMA_MAX)
+
+
+def white_distance(s: np.ndarray, q: np.ndarray) -> float:
+    """Perceptual distance between two white_signature()s. Undertone (a,b)
+    dominates; brightness next; veining nuance last. Lower = more alike."""
+    da = (s[0] - q[0]); db = (s[1] - q[1])          # undertone (Lab units)
+    dL = (s[2] - q[2]) / 4.0                          # brightness, de-emphasized
+    dS = (s[3] - q[3]) / 6.0                          # veining contrast
+    dD = (s[4] - q[4]) * 20.0                         # dark-fraction (0..1 → scale up)
+    # undertone weighted ~3x: for whites a 2-unit a/b shift is very visible
+    return float(np.sqrt((3.0 * da) ** 2 + (3.0 * db) ** 2
+                         + dL ** 2 + dS ** 2 + dD ** 2))
+
+
 
 def _load_model():
     global _processor, _model
