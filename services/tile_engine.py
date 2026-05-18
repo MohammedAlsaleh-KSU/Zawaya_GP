@@ -208,6 +208,34 @@ def _lab_arrays(image_bytes: bytes):
     return L, a, b
 
 
+# ── OVERALL-COLOR metric (the one used to re-rank) ────────────────────────────
+# "Is this tile the same overall colour as mine?" — compare the tile's dominant
+# average colour, not its colour distribution. Robust mean in true CIE-Lab:
+# pixels outside the 10th–90th L percentile are dropped first so dark veins /
+# grout lines and blown highlights don't drag the average off the real field
+# colour. Distance = ΔE (Euclidean in Lab) ≈ perceived overall-colour difference.
+
+def overall_color(image_bytes: bytes) -> np.ndarray:
+    """Robust mean tile colour as (L, a, b) in true CIE-Lab."""
+    L, a, b = _lab_arrays(image_bytes)
+    lo, hi = np.percentile(L, 10), np.percentile(L, 90)
+    m = (L >= lo) & (L <= hi)
+    if m.sum() < 16:                      # degenerate (flat image) → use all
+        m = np.ones_like(L, dtype=bool)
+    return np.array([float(L[m].mean()), float(a[m].mean()), float(b[m].mean())],
+                    dtype=np.float32)
+
+
+def overall_color_distance(c1: np.ndarray, c2: np.ndarray) -> float:
+    """ΔE (CIE76) between two overall_color() vectors. Lower = more alike."""
+    return float(np.linalg.norm(c1 - c2))
+
+
+def overall_color_sim(c1: np.ndarray, c2: np.ndarray) -> float:
+    """ΔE mapped to (0,1]: 0→1.0, ~25→0.37, ~50→0.13. For blending."""
+    return float(np.exp(-overall_color_distance(c1, c2) / 25.0))
+
+
 def white_signature(image_bytes: bytes) -> np.ndarray:
     """Fine near-white descriptor: [mean_a, mean_b, mean_L, std_L, dark_frac]."""
     L, a, b = _lab_arrays(image_bytes)

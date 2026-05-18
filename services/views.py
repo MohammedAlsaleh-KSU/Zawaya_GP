@@ -184,30 +184,22 @@ class TileMatchView(APIView):
                 break
 
         # Two-stage: the top-10 ABOVE are chosen purely by visual similarity
-        # (unchanged). Now RE-RANK only those 10 by COLOR closeness to the
-        # query — position-independent CIE-Lab (a,b) chroma histogram compared
-        # by intersection. Only 11 tiny images are scored (query + 10), so
-        # this is computed live; no cache, no index change.
-        # Re-rank the 10 by a BLEND: visual stays primary so the best
-        # look/texture match is never buried, color only refines the order.
-        #   blended = VIS_W * visual + COL_W * color   (both normalized 0..1)
+        # (unchanged). Now RE-RANK those 10 by OVERALL COLOUR closeness to the
+        # query — each tile's robust mean colour in true CIE-Lab, compared by
+        # ΔE. "Same overall colour as mine", not a colour-distribution match.
+        # Blended so a strong visual match is never buried by colour:
+        #   blended = VIS_W * visual + COL_W * overall_colour   (both 0..1)
         VIS_W, COL_W = 0.65, 0.35
         try:
-            _q_white = _te.white_signature(image_bytes)
-            _near_white = _te.is_near_white(_q_white)
-            _q_sig = None if _near_white else _te.color_signature(image_bytes)
+            _q_color = _te.overall_color(image_bytes)
 
             def _color_sim(m):
-                """Color similarity in [0,1] — white path or chroma path."""
                 try:
                     with open(m['tile'].image.path, 'rb') as _f:
-                        raw = _f.read()
+                        return _te.overall_color_sim(_q_color,
+                                                     _te.overall_color(_f.read()))
                 except Exception:
                     return 0.0
-                if _near_white:
-                    d = _te.white_distance(_te.white_signature(raw), _q_white)
-                    return 1.0 / (1.0 + d)            # d=0→1, decays smoothly
-                return _te.color_intersection(_q_sig, _te.color_signature(raw))
 
             def _blended(m):
                 vis = float(m['similarity']) / 100.0   # visual match 0..1
