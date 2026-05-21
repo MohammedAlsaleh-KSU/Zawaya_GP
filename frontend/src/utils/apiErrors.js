@@ -1,10 +1,13 @@
+import i18n from "../i18n";
+
 /**
  * @param {unknown} err - axios error or raw response data
  * @param {string} [fallback]
  */
-export function getApiErrorMessage(err, fallback = "Something went wrong.") {
+export function getApiErrorMessage(err, fallback) {
+  const fb = fallback ?? i18n.t("common.somethingWrong");
   const data = err?.response?.data ?? err;
-  if (!data) return fallback;
+  if (!data) return fb;
   if (typeof data === "string") return data;
   if (data.detail) return String(data.detail);
   if (data.error) return String(data.error);
@@ -20,5 +23,5 @@ export function getApiErrorMessage(err, fallback = "Something went wrong.") {
       parts.push(`${key}: ${val}`);
     }
   }
-  return parts.length ? parts.join(" ") : fallback;
+  return parts.length ? parts.join(" ") : fb;
 }

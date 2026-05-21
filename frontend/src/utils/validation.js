@@ -1,4 +1,5 @@
 import { ROLES } from "./roles";
+import i18n from "../i18n";
 
 export function isValidEmail(email) {
   return /^\S+@\S+\.\S+$/.test(email);
@@ -13,11 +14,11 @@ export function validateLoginForm({ username, password }) {
   const errors = {};
 
   if (!username.trim()) {
-    errors.username = "Username is required.";
+    errors.username = i18n.t("validation.usernameRequired");
   }
 
   if (!password.trim()) {
-    errors.password = "Password is required.";
+    errors.password = i18n.t("validation.passwordRequired");
   }
 
   return errors;
@@ -33,27 +34,27 @@ export function validateSignupForm({
   const errors = {};
 
   if (!username.trim()) {
-    errors.username = "Username is required.";
+    errors.username = i18n.t("validation.usernameRequired");
   }
 
   if (!email.trim()) {
-    errors.email = "Email is required.";
+    errors.email = i18n.t("validation.emailRequired");
   } else if (!isValidEmail(email)) {
-    errors.email = "Please enter a valid email address.";
+    errors.email = i18n.t("validation.emailInvalid");
   }
 
   if (!password.trim()) {
-    errors.password = "Password is required.";
+    errors.password = i18n.t("validation.passwordRequired");
   } else if (password.length < 8) {
-    errors.password = "Password must be at least 8 characters.";
+    errors.password = i18n.t("validation.passwordMin8");
   }
 
   if (!role) {
-    errors.role = "Role is required.";
+    errors.role = i18n.t("validation.roleRequired");
   }
 
   if (role === ROLES.VENDOR && !(companyName || "").trim()) {
-    errors.companyName = "Company name is required for supplier accounts.";
+    errors.companyName = i18n.t("validation.companyRequired");
   }
 
   return errors;
@@ -63,15 +64,15 @@ export function validateProfileForm({ username, email }) {
   const errors = {};
 
   if (!username.trim()) {
-    errors.username = "Username is required.";
+    errors.username = i18n.t("validation.usernameRequired");
   } else if (username.trim().length < 3) {
-    errors.username = "Username must be at least 3 characters.";
+    errors.username = i18n.t("validation.usernameMin3");
   }
 
   if (!email.trim()) {
-    errors.email = "Email is required.";
+    errors.email = i18n.t("validation.emailRequired");
   } else if (!isValidEmail(email)) {
-    errors.email = "Please enter a valid email address.";
+    errors.email = i18n.t("validation.emailInvalid");
   }
 
   return errors;
@@ -85,24 +86,24 @@ export function validatePasswordChangeForm({
   const errors = {};
 
   if (!currentPassword) {
-    errors.currentPassword = "Enter your current password.";
+    errors.currentPassword = i18n.t("validation.currentPassword");
   }
   if (!newPassword) {
-    errors.newPassword = "Enter a new password.";
+    errors.newPassword = i18n.t("validation.newPassword");
   } else if (newPassword.length < 8) {
-    errors.newPassword = "Password must be at least 8 characters.";
+    errors.newPassword = i18n.t("validation.passwordMin8");
   }
   if (!confirmPassword) {
-    errors.confirmPassword = "Confirm your new password.";
+    errors.confirmPassword = i18n.t("validation.confirmPassword");
   } else if (newPassword !== confirmPassword) {
-    errors.confirmPassword = "Passwords do not match.";
+    errors.confirmPassword = i18n.t("validation.passwordsMismatch");
   }
   if (
     currentPassword &&
     newPassword &&
     currentPassword === newPassword
   ) {
-    errors.newPassword = "New password must be different from your current password.";
+    errors.newPassword = i18n.t("validation.passwordMustDiffer");
   }
 
   return errors;
@@ -122,4 +123,3 @@ export function mapApiFieldErrors(data) {
   }
   return errors;
 }
-

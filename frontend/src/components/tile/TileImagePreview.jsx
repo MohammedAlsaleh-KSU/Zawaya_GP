@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
 
 /**
@@ -9,18 +10,20 @@ function TileImagePreview({
   onChooseDifferent,
   disabled = false,
 }) {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-6">
       <div className="rounded-xl overflow-hidden border border-gray-200 bg-gray-50 max-h-[420px] flex items-center justify-center">
         <img
           src={previewUrl}
-          alt="Tile preview"
+          alt=""
           className="max-h-[420px] w-full object-contain"
         />
       </div>
       <div className="flex flex-wrap gap-3">
         <Button type="button" onClick={onAnalyze} disabled={disabled}>
-          Find similar tiles
+          {t("tile.findSimilar")}
         </Button>
         <Button
           type="button"
@@ -28,7 +31,7 @@ function TileImagePreview({
           onClick={onChooseDifferent}
           disabled={disabled}
         >
-          Choose a different image
+          {t("tile.chooseDifferent")}
         </Button>
       </div>
     </div>

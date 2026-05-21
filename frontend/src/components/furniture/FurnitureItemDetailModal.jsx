@@ -1,10 +1,14 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
+import { formatMoney, formatDash } from "../../utils/locale";
 
 /**
  * @param {{ open: boolean, onClose: () => void, item: object | null }} props
  */
 function FurnitureItemDetailModal({ open, onClose, item }) {
+  const { t } = useTranslation();
+
   useEffect(() => {
     if (!open) return;
     function onKey(e) {
@@ -18,8 +22,8 @@ function FurnitureItemDetailModal({ open, onClose, item }) {
 
   const priceLabel =
     item.price != null && item.price !== ""
-      ? `${Number(item.price).toLocaleString()} SAR`
-      : "—";
+      ? formatMoney(item.price)
+      : formatDash();
 
   return (
     <div
@@ -32,7 +36,7 @@ function FurnitureItemDetailModal({ open, onClose, item }) {
         type="button"
         className="absolute inset-0 bg-black/40"
         onClick={onClose}
-        aria-label="Close dialog"
+        aria-label={t("tile.closeDialog")}
       />
       <div className="relative bg-white rounded-xl shadow-lg max-w-lg w-full max-h-[90vh] overflow-y-auto border border-gray-200 p-6">
         <div className="flex justify-between items-start gap-4">
@@ -43,7 +47,7 @@ function FurnitureItemDetailModal({ open, onClose, item }) {
             {item.name}
           </h2>
           <Button type="button" variant="secondary" onClick={onClose}>
-            Close
+            {t("common.close")}
           </Button>
         </div>
 
@@ -59,11 +63,11 @@ function FurnitureItemDetailModal({ open, onClose, item }) {
 
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-4">
-            <dt className="text-gray-500">Category</dt>
-            <dd className="text-gray-900">{item.category || "—"}</dd>
+            <dt className="text-gray-500">{t("vendor.category")}</dt>
+            <dd className="text-gray-900">{item.category || formatDash()}</dd>
           </div>
           <div className="flex justify-between gap-4">
-            <dt className="text-gray-500">Price</dt>
+            <dt className="text-gray-500">{t("design.proposal.price")}</dt>
             <dd className="text-gray-900 font-medium">{priceLabel}</dd>
           </div>
         </dl>

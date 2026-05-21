@@ -1,21 +1,26 @@
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import {
-  PROGRESS_STEPS,
   REQUEST_STATUSES,
   progressStepIndex,
   getStatusStyle,
+  getProgressSteps,
 } from "../../utils/designStatus";
 
 /**
  * @param {{ status: string, className?: string }} props
  */
 function ProgressStepper({ status, className = "" }) {
+  const { t, i18n } = useTranslation();
+  const steps = useMemo(() => getProgressSteps(), [i18n.language]);
+
   if (status === REQUEST_STATUSES.DISPUTED) {
     return (
       <div
         className={`rounded-lg border border-red-200 bg-red-50/80 px-4 py-3 text-sm text-red-800 ${className}`}
         role="status"
       >
-        This project is under dispute — our team is reviewing it.
+        {t("design.disputedProgress")}
       </div>
     );
   }
@@ -26,9 +31,9 @@ function ProgressStepper({ status, className = "" }) {
   return (
     <ol
       className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-0 ${className}`}
-      aria-label="Project progress"
+      aria-label={t("design.progressAria")}
     >
-      {PROGRESS_STEPS.map((step, index) => {
+      {steps.map((step, index) => {
         const done = index < current;
         const active = index === current;
         const dotClass = active
@@ -55,7 +60,7 @@ function ProgressStepper({ status, className = "" }) {
             >
               {step.label}
             </span>
-            {index < PROGRESS_STEPS.length - 1 && (
+            {index < steps.length - 1 && (
               <span
                 className="hidden sm:block flex-1 h-0.5 mx-2 bg-sand-deep/80 rounded-full min-w-[1rem]"
                 aria-hidden

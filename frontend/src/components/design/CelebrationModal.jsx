@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
 import { fireConfetti } from "../../utils/confetti";
 
@@ -10,12 +11,9 @@ import { fireConfetti } from "../../utils/confetti";
  *   onClose: () => void,
  * }} props
  */
-function CelebrationModal({
-  open,
-  title = "Congratulations!",
-  message,
-  onClose,
-}) {
+function CelebrationModal({ open, title, message, onClose }) {
+  const { t } = useTranslation();
+
   useEffect(() => {
     if (!open) return;
     fireConfetti();
@@ -44,12 +42,12 @@ function CelebrationModal({
           id="celebration-title"
           className="mt-5 font-display text-2xl font-semibold text-heritage"
         >
-          {title}
+          {title ?? t("celebration.acceptedTitle")}
         </h2>
         <p className="mt-3 text-sm text-ink-muted leading-relaxed">{message}</p>
         <div className="mt-7">
           <Button type="button" onClick={onClose}>
-            Continue
+            {t("common.continue")}
           </Button>
         </div>
       </div>

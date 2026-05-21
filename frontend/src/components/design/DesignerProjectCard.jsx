@@ -1,9 +1,11 @@
+import { useTranslation } from "react-i18next";
 import Card from "../Card";
 import Button from "../Button";
 import StatusBadge from "./StatusBadge";
 import ProgressStepper from "./ProgressStepper";
 import { REQUEST_STATUSES } from "../../utils/designStatus";
-import { COPY } from "./copy";
+import { useDesignCopy } from "./copy";
+import { formatMoney, formatDash } from "../../utils/locale";
 
 /**
  * @param {{
@@ -21,6 +23,8 @@ function DesignerProjectCard({
   onDeliver,
   onDispute,
 }) {
+  const { t } = useTranslation();
+  const COPY = useDesignCopy();
   const reqStatus = p.request_status;
   const isRejected = p.status === "rejected";
   const isAccepted = p.status === "accepted";
@@ -33,6 +37,8 @@ function DesignerProjectCard({
       reqStatus === REQUEST_STATUSES.DELIVERED);
   const waitingReview =
     !readOnly && isAccepted && reqStatus === REQUEST_STATUSES.DELIVERED;
+
+  const priceLabel = p.price != null ? formatMoney(p.price) : formatDash();
 
   return (
     <Card
@@ -51,7 +57,7 @@ function DesignerProjectCard({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            Request #{p.request}
+            {t("common.requestNumber", { id: p.request })}
           </p>
           {p.request_description && (
             <p className="mt-1 text-sm text-ink leading-relaxed line-clamp-4">
@@ -70,14 +76,16 @@ function DesignerProjectCard({
 
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         <div>
-          <dt className="text-xs uppercase tracking-wide text-ink-muted">Your price</dt>
-          <dd className="font-semibold text-heritage tabular-nums">
-            {p.price != null ? `${Number(p.price).toLocaleString()} SAR` : "—"}
-          </dd>
+          <dt className="text-xs uppercase tracking-wide text-ink-muted">
+            {t("design.project.yourPrice")}
+          </dt>
+          <dd className="font-semibold text-heritage tabular-nums">{priceLabel}</dd>
         </div>
         <div>
-          <dt className="text-xs uppercase tracking-wide text-ink-muted">Timeline</dt>
-          <dd className="font-medium">{p.expected_time || "—"}</dd>
+          <dt className="text-xs uppercase tracking-wide text-ink-muted">
+            {t("design.project.timeline")}
+          </dt>
+          <dd className="font-medium">{p.expected_time || formatDash()}</dd>
         </div>
       </dl>
 
@@ -91,7 +99,9 @@ function DesignerProjectCard({
         <div className="mt-5 flex flex-wrap gap-2">
           {canDeliver && (
             <Button type="button" disabled={Boolean(busyKey)} onClick={onDeliver}>
-              {busyKey === `deliver-${p.request}` ? "Sending…" : "Mark as delivered"}
+              {busyKey === `deliver-${p.request}`
+                ? t("common.sending")
+                : t("design.markDelivered")}
             </Button>
           )}
           {canDispute && (
@@ -101,7 +111,9 @@ function DesignerProjectCard({
               disabled={Boolean(busyKey)}
               onClick={onDispute}
             >
-              {busyKey === `dispute-${p.request}` ? "Submitting…" : "Raise dispute"}
+              {busyKey === `dispute-${p.request}`
+                ? t("common.submitting")
+                : t("design.raiseDispute")}
             </Button>
           )}
         </div>

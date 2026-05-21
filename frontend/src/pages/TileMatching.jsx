@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Card from "../components/Card";
 import Button from "../components/Button";
 import TileImageUpload from "../components/tile/TileImageUpload";
@@ -16,6 +17,7 @@ import { getApiErrorMessage } from "../utils/apiErrors";
 import { useNotification } from "../context/NotificationContext";
 
 function TileMatching() {
+  const { t } = useTranslation();
   const { error: notifyError } = useNotification();
   const [phase, setPhase] = useState(
     /** @type {'upload' | 'preview' | 'loading' | 'results'} */ ("upload"),
@@ -74,13 +76,10 @@ function TileMatching() {
       setResults(list);
       setPhase("results");
       if (list.length === 0) {
-        notifyError("No similar tiles were returned. Try another photo.");
+        notifyError(t("tile.noResults"));
       }
     } catch (err) {
-      const message = getApiErrorMessage(
-        err,
-        "Tile matching failed. Please try again.",
-      );
+      const message = getApiErrorMessage(err, t("tile.matchFailed"));
       setAnalysisError(message);
       setPhase("preview");
       notifyError(message);
@@ -102,12 +101,9 @@ function TileMatching() {
     <div>
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-gray-900">
-          AI Tile Matching
+          {t("tile.title")}
         </h1>
-        <p className="mt-2 text-gray-600 text-sm max-w-2xl">
-          Upload a photo of your tile. We will find the closest matches from our
-          catalog and rank them by visual similarity.
-        </p>
+        <p className="mt-2 text-gray-600 text-sm max-w-2xl">{t("tile.subtitle")}</p>
       </div>
 
       <Card>
@@ -122,11 +118,11 @@ function TileMatching() {
                 className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
                 role="alert"
               >
-                <p className="font-medium">Analysis could not complete</p>
+                <p className="font-medium">{t("tile.analysisFailed")}</p>
                 <p className="mt-1">{analysisError}</p>
                 <div className="mt-3">
                   <Button type="button" onClick={runAnalysis}>
-                    Retry
+                    {t("common.retry")}
                   </Button>
                 </div>
               </div>
@@ -146,10 +142,10 @@ function TileMatching() {
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-medium text-gray-900">
-                Similar tiles
+                {t("tile.similarTiles")}
               </h2>
               <Button type="button" variant="secondary" onClick={resetAll}>
-                New search
+                {t("tile.newSearch")}
               </Button>
             </div>
             <TileResultsGrid

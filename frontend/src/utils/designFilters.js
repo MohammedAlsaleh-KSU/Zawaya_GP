@@ -1,9 +1,15 @@
-export const DESIGN_SORT_OPTIONS = [
-  { id: "newest", label: "Newest first" },
-  { id: "oldest", label: "Oldest first" },
-  { id: "price_high", label: "Price: high to low" },
-  { id: "price_low", label: "Price: low to high" },
-];
+import i18n from "../i18n";
+
+export function getDesignSortOptions() {
+  return [
+    { id: "newest", label: i18n.t("sort.newest") },
+    { id: "oldest", label: i18n.t("sort.oldest") },
+    { id: "price_high", label: i18n.t("sort.priceHigh") },
+    { id: "price_low", label: i18n.t("sort.priceLow") },
+  ];
+}
+
+export const DESIGN_SORT_OPTIONS = getDesignSortOptions();
 
 export const DEFAULT_DESIGN_FILTERS = {
   sort: "newest",
@@ -15,12 +21,6 @@ export function toAmount(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * @param {Array} items
- * @param {{ sort: string }} filters
- * @param {(item: unknown) => number | null} getAmount
- * @param {(item: unknown) => string | null | undefined} [getCreatedAt]
- */
 export function applyDesignFilters(items, filters, getAmount, getCreatedAt) {
   const list = Array.isArray(items) ? [...items] : [];
   const sort = filters.sort || "newest";

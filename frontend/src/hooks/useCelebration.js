@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   findAcceptedOfferCelebration,
   findFirstOfferCelebration,
@@ -6,23 +7,13 @@ import {
   markFirstOfferCelebrationSeen,
 } from "../utils/celebrationStorage";
 
-export const CELEBRATION_COPY = {
-  firstOffer: {
-    title: "Good news!",
-    message: "You received your first offer 🎉",
-  },
-  acceptedOffer: {
-    title: "Congratulations!",
-    message: "Your offer was accepted 🎉",
-  },
-};
-
 /**
  * @param {'first-offer' | 'accepted-offer'} kind
  * @param {Array} items
  * @param {boolean} loading
  */
 export function useCelebration(kind, items, loading) {
+  const { t } = useTranslation();
   const [active, setActive] = useState(null);
 
   const scan = useCallback(() => {
@@ -52,15 +43,19 @@ export function useCelebration(kind, items, loading) {
     }
   }, [active, scan]);
 
-  const copy =
+  const title =
     active?.kind === "first-offer"
-      ? CELEBRATION_COPY.firstOffer
-      : CELEBRATION_COPY.acceptedOffer;
+      ? t("celebration.firstOfferTitle")
+      : t("celebration.acceptedTitle");
+  const message =
+    active?.kind === "first-offer"
+      ? t("celebration.firstOfferMessage")
+      : t("celebration.acceptedMessage");
 
   return {
     open: Boolean(active),
-    title: copy.title,
-    message: copy.message,
+    title,
+    message,
     dismiss,
   };
 }

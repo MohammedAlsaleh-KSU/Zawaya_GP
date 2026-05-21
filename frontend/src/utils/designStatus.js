@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+
 export const REQUEST_STATUSES = {
   OPEN: "open",
   IN_PROGRESS: "in_progress",
@@ -7,33 +9,17 @@ export const REQUEST_STATUSES = {
 };
 
 export function requestStatusLabel(status) {
-  switch (status) {
-    case REQUEST_STATUSES.OPEN:
-      return "Open for offers";
-    case REQUEST_STATUSES.IN_PROGRESS:
-      return "In progress";
-    case REQUEST_STATUSES.DELIVERED:
-      return "Ready for your review";
-    case REQUEST_STATUSES.COMPLETED:
-      return "Completed";
-    case REQUEST_STATUSES.DISPUTED:
-      return "Under review";
-    default:
-      return status?.replace(/_/g, " ") || "—";
-  }
+  const key = `status.request.${status}`;
+  const translated = i18n.t(key);
+  if (translated !== key) return translated;
+  return status?.replace(/_/g, " ") || "—";
 }
 
 export function proposalStatusLabel(status) {
-  switch (status) {
-    case "pending":
-      return "Awaiting customer";
-    case "accepted":
-      return "Selected";
-    case "rejected":
-      return "Not selected";
-    default:
-      return status || "—";
-  }
+  const key = `status.proposal.${status}`;
+  const translated = i18n.t(key);
+  if (translated !== key) return translated;
+  return status || "—";
 }
 
 const REQUEST_STYLES = {
@@ -83,16 +69,30 @@ export function getStatusStyle(status, kind = "request") {
   return REQUEST_STYLES[status] || REQUEST_STYLES[REQUEST_STATUSES.OPEN];
 }
 
-export const PROGRESS_STEPS = [
-  { key: REQUEST_STATUSES.OPEN, label: "Open" },
-  { key: REQUEST_STATUSES.IN_PROGRESS, label: "In progress" },
-  { key: REQUEST_STATUSES.DELIVERED, label: "Delivered" },
-  { key: REQUEST_STATUSES.COMPLETED, label: "Completed" },
-];
+export function getProgressSteps() {
+  return [
+    { key: REQUEST_STATUSES.OPEN, label: i18n.t("status.progress.open") },
+    {
+      key: REQUEST_STATUSES.IN_PROGRESS,
+      label: i18n.t("status.progress.in_progress"),
+    },
+    {
+      key: REQUEST_STATUSES.DELIVERED,
+      label: i18n.t("status.progress.delivered"),
+    },
+    {
+      key: REQUEST_STATUSES.COMPLETED,
+      label: i18n.t("status.progress.completed"),
+    },
+  ];
+}
+
+export const PROGRESS_STEPS = getProgressSteps();
 
 export function progressStepIndex(status) {
   if (status === REQUEST_STATUSES.DISPUTED) return -1;
-  const i = PROGRESS_STEPS.findIndex((s) => s.key === status);
+  const steps = getProgressSteps();
+  const i = steps.findIndex((s) => s.key === status);
   return i >= 0 ? i : 0;
 }
 
@@ -101,7 +101,6 @@ export function findAcceptedProposal(proposals) {
   return proposals.find((p) => p.status === "accepted") ?? null;
 }
 
-/** Customer UI: hide offers that were declined when another designer was chosen. */
 export function getCustomerVisibleProposals(proposals) {
   if (!Array.isArray(proposals)) return [];
   return proposals.filter((p) => p.status !== "rejected");
@@ -119,7 +118,6 @@ export function partitionCustomerRequests(requests) {
   };
 }
 
-/** Designer: accepted proposal on a completed request */
 export function isCompletedDesignerProject(proposal) {
   return (
     proposal?.status === "accepted" &&

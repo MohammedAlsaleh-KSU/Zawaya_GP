@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import Button from "../components/Button";
 import Card from "../components/Card";
@@ -16,8 +17,10 @@ import {
 } from "../api/vendorCatalog";
 import { useNotification } from "../context/NotificationContext";
 import { getApiErrorMessage } from "../utils/apiErrors";
+import { formatMoney, formatDash } from "../utils/locale";
 
 function VendorDashboard() {
+  const { t } = useTranslation();
   const { success, error: notifyError } = useNotification();
   const [tab, setTab] = useState(/** @type {'tiles'|'furniture'} */ ("tiles"));
   const [tiles, setTiles] = useState([]);
@@ -54,7 +57,7 @@ function VendorDashboard() {
         room_types: mRes.data?.room_types ?? [],
       });
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not load catalog."));
+      notifyError(getApiErrorMessage(err, t("vendor.loadFailed")));
     } finally {
       setLoading(false);
     }
@@ -105,33 +108,33 @@ function VendorDashboard() {
       }
       if (tileModal.id) {
         await updateVendorTile(tileModal.id, fd);
-        success("Tile updated. Search index was refreshed — first request may take a moment.");
+        success(t("vendor.tileUpdated"));
       } else {
         if (!tileModal.image) {
-          notifyError("Choose an image for the new tile.");
+          notifyError(t("vendor.chooseTileImage"));
           setSaving(false);
           return;
         }
         await createVendorTile(fd);
-        success("Tile added. Search index rebuilt.");
+        success(t("vendor.tileAdded"));
       }
       setTileModal(null);
       await loadAll();
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not save tile."));
+      notifyError(getApiErrorMessage(err, t("vendor.saveTileFailed")));
     } finally {
       setSaving(false);
     }
   }
 
   async function removeTile(id) {
-    if (!window.confirm("Delete this tile from your catalog?")) return;
+    if (!window.confirm(t("vendor.deleteTileConfirm"))) return;
     try {
       await deleteVendorTile(id);
-      success("Tile removed. Index updated.");
+      success(t("vendor.tileRemoved"));
       await loadAll();
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not delete tile."));
+      notifyError(getApiErrorMessage(err, t("vendor.deleteTileFailed")));
     }
   }
 
@@ -171,7 +174,7 @@ function VendorDashboard() {
       !furnitureModal.themeIds.length ||
       !furnitureModal.roomTypeIds.length
     ) {
-      notifyError("Select at least one theme and one room type.");
+      notifyError(t("vendor.selectThemeRoom"));
       return;
     }
     setSaving(true);
@@ -189,33 +192,33 @@ function VendorDashboard() {
       }
       if (furnitureModal.id) {
         await updateVendorFurniture(furnitureModal.id, fd);
-        success("Furniture updated.");
+        success(t("vendor.furnitureUpdated"));
       } else {
         if (!furnitureModal.image) {
-          notifyError("Choose an image for the new item.");
+          notifyError(t("vendor.chooseFurnitureImage"));
           setSaving(false);
           return;
         }
         await createVendorFurniture(fd);
-        success("Furniture added.");
+        success(t("vendor.furnitureAdded"));
       }
       setFurnitureModal(null);
       await loadAll();
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not save furniture."));
+      notifyError(getApiErrorMessage(err, t("vendor.saveFurnitureFailed")));
     } finally {
       setSaving(false);
     }
   }
 
   async function removeFurniture(id) {
-    if (!window.confirm("Delete this furniture item?")) return;
+    if (!window.confirm(t("vendor.deleteFurnitureConfirm"))) return;
     try {
       await deleteVendorFurniture(id);
-      success("Item removed.");
+      success(t("vendor.itemRemoved"));
       await loadAll();
     } catch (err) {
-      notifyError(getApiErrorMessage(err, "Could not delete item."));
+      notifyError(getApiErrorMessage(err, t("vendor.deleteFurnitureFailed")));
     }
   }
 
@@ -224,19 +227,17 @@ function VendorDashboard() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-display text-2xl md:text-3xl font-semibold text-heritage tracking-tight">
-            Supplier dashboard
+            {t("vendor.title")}
           </h1>
           <p className="mt-2 text-sm text-ink-muted max-w-2xl leading-relaxed">
-            Manage your tiles and furniture listings. Only products you own appear
-            here. After adding or changing tile images, the similarity index
-            rebuilds automatically (it may take a short while).
+            {t("vendor.subtitle")}
           </p>
         </div>
         <Link
           to="/profile"
           className="text-sm font-semibold text-accent-dim underline underline-offset-4 decoration-accent/40 hover:text-heritage shrink-0"
         >
-          Company profile →
+          {t("vendor.profileLink")}
         </Link>
       </div>
 
@@ -250,7 +251,7 @@ function VendorDashboard() {
               : "text-ink-muted hover:bg-sand-deep/50"
           }`}
         >
-          Tiles ({tiles.length})
+          {t("vendor.tiles")} ({tiles.length})
         </button>
         <button
           type="button"
@@ -261,43 +262,43 @@ function VendorDashboard() {
               : "text-ink-muted hover:bg-sand-deep/50"
           }`}
         >
-          Furniture ({furniture.length})
+          {t("vendor.furniture")} ({furniture.length})
         </button>
       </div>
 
       {loading ? (
-        <p className="text-sm text-ink-muted">Loading your catalog…</p>
+        <p className="text-sm text-ink-muted">{t("vendor.loading")}</p>
       ) : tab === "tiles" ? (
         <div className="space-y-4">
           <Button type="button" onClick={openNewTile}>
-            Add tile
+            {t("vendor.addTile")}
           </Button>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {tiles.map((t) => (
-              <li key={t.id}>
+            {tiles.map((tile) => (
+              <li key={tile.id}>
                 <Card className="h-full flex flex-col">
-                  {t.image_url ? (
+                  {tile.image_url ? (
                     <img
-                      src={t.image_url}
+                      src={tile.image_url}
                       alt=""
                       className="w-full h-36 object-cover rounded-sm mb-3"
                     />
                   ) : null}
                   <p className="font-semibold text-heritage text-sm line-clamp-2">
-                    {t.name}
+                    {tile.name}
                   </p>
                   <p className="text-xs text-ink-muted mt-1">
-                    {t.category} · {t.color}
+                    {tile.category} · {tile.color}
                   </p>
                   <p className="text-sm text-ink mt-1">
-                    {t.price != null ? `${t.price} SAR` : "—"}
+                    {tile.price != null ? formatMoney(tile.price) : formatDash()}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Button type="button" variant="secondary" onClick={() => openEditTile(t)}>
-                      Edit
+                    <Button type="button" variant="secondary" onClick={() => openEditTile(tile)}>
+                      {t("common.edit")}
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => removeTile(t.id)}>
-                      Remove
+                    <Button type="button" variant="secondary" onClick={() => removeTile(tile.id)}>
+                      {t("common.delete")}
                     </Button>
                   </div>
                 </Card>
@@ -305,13 +306,13 @@ function VendorDashboard() {
             ))}
           </ul>
           {tiles.length === 0 ? (
-            <p className="text-sm text-ink-muted">No tiles yet. Add your first listing.</p>
+            <p className="text-sm text-ink-muted">{t("vendor.noTiles")}</p>
           ) : null}
         </div>
       ) : (
         <div className="space-y-4">
           <Button type="button" onClick={openNewFurniture}>
-            Add furniture
+            {t("vendor.addFurniture")}
           </Button>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {furniture.map((item) => (
@@ -329,7 +330,7 @@ function VendorDashboard() {
                   </p>
                   <p className="text-xs text-ink-muted mt-1">{item.category}</p>
                   <p className="text-sm text-ink mt-1">
-                    {item.price != null ? `${item.price} SAR` : "—"}
+                    {item.price != null ? formatMoney(item.price) : formatDash()}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">
                     <Button
@@ -337,14 +338,14 @@ function VendorDashboard() {
                       variant="secondary"
                       onClick={() => openEditFurniture(item)}
                     >
-                      Edit
+                      {t("common.edit")}
                     </Button>
                     <Button
                       type="button"
                       variant="secondary"
                       onClick={() => removeFurniture(item.id)}
                     >
-                      Remove
+                      {t("common.delete")}
                     </Button>
                   </div>
                 </Card>
@@ -353,7 +354,7 @@ function VendorDashboard() {
           </ul>
           {furniture.length === 0 ? (
             <p className="text-sm text-ink-muted">
-              No furniture yet. Add your first listing.
+              {t("vendor.noFurniture")}
             </p>
           ) : null}
         </div>
@@ -373,49 +374,50 @@ function VendorDashboard() {
           >
             <Card className="w-full">
             <h2 id="tile-modal-title" className="font-display text-lg font-semibold text-heritage">
-              {tileModal.id ? "Edit tile" : "New tile"}
+              {tileModal.id ? t("vendor.editTile") : t("vendor.newTile")}
             </h2>
             <form onSubmit={submitTile} className="mt-4 space-y-3">
               <Input
-                label="Name"
+                label={t("vendor.name")}
                 value={tileModal.name}
                 onChange={(e) =>
                   setTileModal((m) => ({ ...m, name: e.target.value }))
                 }
               />
               <Input
-                label="Supplier label"
+                label={t("vendor.supplier")}
                 value={tileModal.supplier}
                 onChange={(e) =>
                   setTileModal((m) => ({ ...m, supplier: e.target.value }))
                 }
-                placeholder="Shown in search results"
+                placeholder={t("vendorLabels.shownInSearch")}
               />
               <Input
-                label="Category"
+                label={t("vendor.category")}
                 value={tileModal.category}
                 onChange={(e) =>
                   setTileModal((m) => ({ ...m, category: e.target.value }))
                 }
               />
               <Input
-                label="Color"
+                label={t("vendor.color")}
                 value={tileModal.color}
                 onChange={(e) =>
                   setTileModal((m) => ({ ...m, color: e.target.value }))
                 }
               />
               <Input
-                label="Price (SAR)"
+                label={t("vendor.price")}
                 value={tileModal.price}
                 onChange={(e) =>
                   setTileModal((m) => ({ ...m, price: e.target.value }))
                 }
-                placeholder="Optional"
+                placeholder={t("vendorLabels.optional")}
               />
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-ink-muted">
-                  Image {tileModal.id ? "(optional — replace)" : ""}
+                  {t("vendor.image")}{" "}
+                  {tileModal.id ? t("vendor.imageReplace") : ""}
                 </label>
                 <input
                   type="file"
@@ -431,7 +433,7 @@ function VendorDashboard() {
               </div>
               <div className="flex gap-2 pt-2">
                 <Button type="submit" disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? t("vendor.saving") : t("vendor.save")}
                 </Button>
                 <Button
                   type="button"
@@ -439,7 +441,7 @@ function VendorDashboard() {
                   disabled={saving}
                   onClick={() => setTileModal(null)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
               </div>
             </form>
@@ -461,56 +463,56 @@ function VendorDashboard() {
           >
             <Card className="w-full">
             <h2 className="font-display text-lg font-semibold text-heritage">
-              {furnitureModal.id ? "Edit furniture" : "New furniture"}
+              {furnitureModal.id ? t("vendor.editFurniture") : t("vendor.newFurniture")}
             </h2>
             <form onSubmit={submitFurniture} className="mt-4 space-y-3">
               <Input
-                label="Name"
+                label={t("vendor.name")}
                 value={furnitureModal.name}
                 onChange={(e) =>
                   setFurnitureModal((m) => ({ ...m, name: e.target.value }))
                 }
               />
               <Input
-                label="Category"
+                label={t("vendor.category")}
                 value={furnitureModal.category}
                 onChange={(e) =>
                   setFurnitureModal((m) => ({ ...m, category: e.target.value }))
                 }
-                placeholder="e.g. Sofas & armchairs"
+                placeholder={t("vendor.categoryPlaceholder")}
               />
               <Input
-                label="Price (SAR)"
+                label={t("vendor.price")}
                 value={furnitureModal.price}
                 onChange={(e) =>
                   setFurnitureModal((m) => ({ ...m, price: e.target.value }))
                 }
               />
               <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-ink-muted">Themes</legend>
+                <legend className="text-sm font-medium text-ink-muted">{t("vendor.themes")}</legend>
                 <div className="flex flex-wrap gap-2">
-                  {meta.themes.map((t) => (
-                    <label key={t.id} className="flex items-center gap-1 text-sm">
+                  {meta.themes.map((themeRow) => (
+                    <label key={themeRow.id} className="flex items-center gap-1 text-sm">
                       <input
                         type="checkbox"
-                        checked={furnitureModal.themeIds.includes(t.id)}
+                        checked={furnitureModal.themeIds.includes(themeRow.id)}
                         onChange={() =>
                           setFurnitureModal((prev) => {
                             const arr = [...prev.themeIds];
-                            const i = arr.indexOf(t.id);
+                            const i = arr.indexOf(themeRow.id);
                             if (i >= 0) arr.splice(i, 1);
-                            else arr.push(t.id);
+                            else arr.push(themeRow.id);
                             return { ...prev, themeIds: arr };
                           })
                         }
                       />
-                      {t.name}
+                      {themeRow.name}
                     </label>
                   ))}
                 </div>
               </fieldset>
               <fieldset className="space-y-2">
-                <legend className="text-sm font-medium text-ink-muted">Room types</legend>
+                <legend className="text-sm font-medium text-ink-muted">{t("vendor.roomTypes")}</legend>
                 <div className="flex flex-wrap gap-2">
                   {meta.room_types.map((r) => (
                     <label key={r.id} className="flex items-center gap-1 text-sm">
@@ -534,7 +536,8 @@ function VendorDashboard() {
               </fieldset>
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-ink-muted">
-                  Image {furnitureModal.id ? "(optional)" : ""}
+                  {t("vendor.image")}{" "}
+                  {furnitureModal.id ? t("vendor.imageOptional") : ""}
                 </label>
                 <input
                   type="file"
@@ -550,7 +553,7 @@ function VendorDashboard() {
               </div>
               <div className="flex gap-2 pt-2">
                 <Button type="submit" disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
+                  {saving ? t("vendor.saving") : t("vendor.save")}
                 </Button>
                 <Button
                   type="button"
@@ -558,7 +561,7 @@ function VendorDashboard() {
                   disabled={saving}
                   onClick={() => setFurnitureModal(null)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
               </div>
             </form>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Card from "../Card";
 import Button from "../Button";
 import StatusBadge from "./StatusBadge";
@@ -15,7 +16,8 @@ import {
   DEFAULT_DESIGN_FILTERS,
   toAmount,
 } from "../../utils/designFilters";
-import { COPY } from "./copy";
+import { useDesignCopy } from "./copy";
+import { formatMoney, formatDate, formatDash } from "../../utils/locale";
 
 /**
  * @param {{
@@ -43,6 +45,11 @@ function CustomerRequestCard({
   onReject,
   onDispute,
 }) {
+  const { t } = useTranslation();
+  const COPY = useDesignCopy();
+  const budgetLabel =
+    req.budget != null ? formatMoney(req.budget) : formatDash();
+  const postedDate = req.created_at ? formatDate(req.created_at) : null;
   const proposals = Array.isArray(req.proposals) ? req.proposals : [];
   const visibleProposals = useMemo(
     () => getCustomerVisibleProposals(proposals),
@@ -95,22 +102,20 @@ function CustomerRequestCard({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.15em] text-ink-muted">
-                Project #{req.id}
+                {t("common.projectNumber", { id: req.id })}
               </p>
               <p className="mt-1 font-display text-lg text-heritage leading-snug">
                 {req.description}
               </p>
               <p className="mt-2 text-sm text-ink-muted">
-                Budget{" "}
+                {t("design.budget")}{" "}
                 <span className="font-semibold text-heritage tabular-nums">
-                  {req.budget != null
-                    ? `${Number(req.budget).toLocaleString()} SAR`
-                    : "—"}
+                  {budgetLabel}
                 </span>
-                {req.created_at && (
+                {postedDate && (
                   <>
                     {" · "}
-                    Posted {new Date(req.created_at).toLocaleDateString()}
+                    {t("common.postedOn", { date: postedDate })}
                   </>
                 )}
               </p>
@@ -122,11 +127,15 @@ function CustomerRequestCard({
 
           {accepted && status !== REQUEST_STATUSES.OPEN && (
             <p className="text-sm text-ink-muted">
-              Your designer:{" "}
+              {t("design.yourDesigner")}{" "}
               <span className="font-semibold text-heritage">
                 {accepted.designer_username
-                  ? `@${accepted.designer_username}`
-                  : `#${accepted.designer_id ?? "—"}`}
+                  ? t("common.designerUsername", {
+                      username: accepted.designer_username,
+                    })
+                  : t("common.designerNumber", {
+                      id: accepted.designer_id ?? formatDash(),
+                    })}
               </span>
             </p>
           )}
@@ -153,7 +162,9 @@ function CustomerRequestCard({
                     disabled={Boolean(busyKey)}
                     onClick={onApprove}
                   >
-                    {busyKey?.startsWith("approve") ? "Approving…" : "Approve design"}
+                    {busyKey?.startsWith("approve")
+                      ? t("common.approving")
+                      : t("design.approveDesign")}
                   </Button>
                   <Button
                     type="button"
@@ -161,7 +172,9 @@ function CustomerRequestCard({
                     disabled={Boolean(busyKey)}
                     onClick={onReject}
                   >
-                    {busyKey?.startsWith("reject") ? "Sending…" : "Request revision"}
+                    {busyKey?.startsWith("reject")
+                      ? t("common.sending")
+                      : t("design.requestRevision")}
                   </Button>
                 </>
               )}
@@ -172,7 +185,9 @@ function CustomerRequestCard({
                   disabled={Boolean(busyKey)}
                   onClick={onDispute}
                 >
-                  {busyKey?.startsWith("dispute") ? "Submitting…" : "Raise dispute"}
+                  {busyKey?.startsWith("dispute")
+                    ? t("common.submitting")
+                    : t("design.raiseDispute")}
                 </Button>
               )}
             </div>
@@ -184,13 +199,13 @@ function CustomerRequestCard({
         <Button type="button" variant="secondary" onClick={onToggleExpand}>
           {expanded
             ? designerChosen
-              ? "Hide details"
-              : "Hide offers"
+              ? t("design.hideDetails")
+              : t("design.hideOffers")
             : isCompletedView
-              ? "View project summary"
+              ? t("design.viewProjectSummary")
               : designerChosen
-                ? "View your designer's offer"
-                : `Compare offers (${visibleProposals.length})`}
+                ? t("design.viewDesignerOffer")
+                : t("design.compareOffers", { count: visibleProposals.length })}
         </Button>
       </div>
 

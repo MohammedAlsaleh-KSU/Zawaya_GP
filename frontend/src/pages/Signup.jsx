@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Input from "../components/Input";
@@ -9,9 +10,9 @@ import { useNotification } from "../context/NotificationContext";
 import { ROLES } from "../utils/roles";
 import { validateSignupForm } from "../utils/validation";
 
-function registerErrorMessage(err) {
+function registerErrorMessage(err, t) {
   const d = err?.response?.data;
-  if (!d) return "Signup failed. Please try again.";
+  if (!d) return t("auth.signUpFailed");
   if (typeof d === "string") return d;
   if (typeof d.detail === "string") return d.detail;
   if (typeof d.message === "string") return d.message;
@@ -23,10 +24,11 @@ function registerErrorMessage(err) {
     if (Array.isArray(v) && v.length) return String(v[0]);
     if (typeof v === "string") return v;
   }
-  return "Signup failed. Please try again.";
+  return t("auth.signUpFailed");
 }
 
 function Signup() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { success, error: notifyError } = useNotification();
   const [formData, setFormData] = useState({
@@ -57,7 +59,7 @@ function Signup() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setFormMessage("Please fix the errors before submitting.");
+      setFormMessage(t("validation.fixBeforeSubmit"));
       return;
     }
 
@@ -80,12 +82,12 @@ function Signup() {
       const response = await registerUser(payload);
       const data = response?.data ?? {};
       if (!data?.username) {
-        throw new Error("Invalid signup response.");
+        throw new Error(t("validation.invalidSignupResponse"));
       }
-      success("Account created successfully.");
+      success(t("auth.signUpSuccess"));
       navigate("/login", { replace: true });
     } catch (err) {
-      const message = registerErrorMessage(err);
+      const message = registerErrorMessage(err, t);
       setFormMessage(message);
       notifyError(message);
     } finally {
@@ -103,18 +105,16 @@ function Signup() {
         <div className="order-2 flex items-center">
           <Card className="w-full">
             <h1 className="font-display text-2xl font-semibold tracking-tight text-heritage">
-              Create your account
+              {t("auth.createYourAccount")}
             </h1>
-            <p className="mt-2 text-sm text-ink-muted">
-              Join Zawaya to match tiles, stage rooms, and connect with designers.
-            </p>
+            <p className="mt-2 text-sm text-ink-muted">{t("auth.signupHint")}</p>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <Input
-                label="Username"
+                label={t("auth.username")}
                 value={formData.username}
                 onChange={(e) => updateField("username", e.target.value)}
-                placeholder="Choose a username"
+                placeholder={t("authPlaceholders.username")}
               />
               {errors.username && (
                 <p className="text-sm text-red-700" role="alert">
@@ -123,11 +123,11 @@ function Signup() {
               )}
 
               <Input
-                label="Email"
+                label={t("auth.email")}
                 type="email"
                 value={formData.email}
                 onChange={(e) => updateField("email", e.target.value)}
-                placeholder="name@example.com"
+                placeholder={t("authPlaceholders.email")}
               />
               {errors.email && (
                 <p className="text-sm text-red-700" role="alert">
@@ -136,11 +136,11 @@ function Signup() {
               )}
 
               <Input
-                label="Password"
+                label={t("auth.password")}
                 type="password"
                 value={formData.password}
                 onChange={(e) => updateField("password", e.target.value)}
-                placeholder="At least 8 characters"
+                placeholder={t("authPlaceholders.password")}
               />
               {errors.password && (
                 <p className="text-sm text-red-700" role="alert">
@@ -150,7 +150,7 @@ function Signup() {
 
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-ink-muted">
-                  Role
+                  {t("auth.role")}
                 </label>
                 <select
                   value={formData.role}
@@ -160,10 +160,10 @@ function Signup() {
                   }}
                   className="w-full rounded-sm border border-sand-deep bg-parchment px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent-dim"
                 >
-                  <option value="">Select role</option>
-                  <option value={ROLES.CUSTOMER}>Customer</option>
-                  <option value={ROLES.DESIGNER}>Designer / Carpenter</option>
-                  <option value={ROLES.VENDOR}>Supplier / Vendor</option>
+                  <option value="">{t("auth.selectRole")}</option>
+                  <option value={ROLES.CUSTOMER}>{t("auth.customer")}</option>
+                  <option value={ROLES.DESIGNER}>{t("auth.designerCarpenter")}</option>
+                  <option value={ROLES.VENDOR}>{t("auth.vendor")}</option>
                 </select>
               </div>
               {errors.role && (
@@ -175,12 +175,12 @@ function Signup() {
               {formData.role === ROLES.VENDOR ? (
                 <div>
                   <Input
-                    label="Company name"
+                    label={t("auth.companyName")}
                     value={formData.companyName}
                     onChange={(e) =>
                       updateField("companyName", e.target.value)
                     }
-                    placeholder="Your showroom or brand name"
+                    placeholder={t("authPlaceholders.companyName")}
                   />
                   {errors.companyName && (
                     <p className="text-sm text-red-700 mt-1" role="alert">
@@ -198,18 +198,18 @@ function Signup() {
 
               <div className="pt-2">
                 <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Creating account..." : "Create account"}
+                  {isSubmitting ? t("auth.creatingAccount") : t("auth.createAccountBtn")}
                 </Button>
               </div>
             </form>
 
             <p className="mt-6 text-center text-sm text-ink-muted">
-              Already have an account?{" "}
+              {t("auth.alreadyHaveAccount")}{" "}
               <Link
                 to="/login"
                 className="font-semibold text-accent-dim underline decoration-accent/35 underline-offset-2 hover:text-heritage"
               >
-                Log in
+                {t("auth.logIn")}
               </Link>
             </p>
           </Card>

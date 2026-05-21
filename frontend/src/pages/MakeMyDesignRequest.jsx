@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import Card from "../components/Card";
 import Input from "../components/Input";
@@ -10,9 +11,11 @@ import {
   revokeImagePreviewUrl,
   validateImageFile,
 } from "../utils/imageUpload";
-import { COPY, friendlyDesignError } from "../components/design/copy";
+import { useDesignCopy, friendlyDesignError } from "../components/design/copy";
 
 function MakeMyDesignRequest() {
+  const { t } = useTranslation();
+  const COPY = useDesignCopy();
   const navigate = useNavigate();
   const { success, error: notifyError } = useNotification();
   const [description, setDescription] = useState("");
@@ -36,13 +39,13 @@ function MakeMyDesignRequest() {
   function validate() {
     const next = {};
     const trimmed = description.trim();
-    if (!trimmed) next.description = "Please describe what you’re looking for.";
+    if (!trimmed) next.description = t("validation.designDescription");
 
     const budgetNum = Number(budget);
     if (budget === "" || Number.isNaN(budgetNum)) {
-      next.budget = "Please enter your budget as a number.";
+      next.budget = t("validation.budgetNumber");
     } else if (budgetNum <= 0) {
-      next.budget = "Budget must be greater than zero.";
+      next.budget = t("validation.budgetPositive");
     }
 
     const img = validateImageFile(file);
@@ -74,7 +77,7 @@ function MakeMyDesignRequest() {
     } catch (err) {
       const message = friendlyDesignError(
         err,
-        "We couldn’t post your request. Please try again.",
+        t("validation.postRequestFailed"),
       );
       setFormMessage(message);
       notifyError(message);

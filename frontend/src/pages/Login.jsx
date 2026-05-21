@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import Card from "../components/Card";
 import Input from "../components/Input";
 import Button from "../components/Button";
@@ -11,6 +12,7 @@ import { validateLoginForm } from "../utils/validation";
 import { normalizeRole, ROLES } from "../utils/roles";
 
 function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const { login, updateUser, logout } = useAuth();
@@ -34,7 +36,7 @@ function Login() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setFormMessage("Please fix the errors before submitting.");
+      setFormMessage(t("validation.fixBeforeSubmit"));
       return;
     }
 
@@ -50,21 +52,20 @@ function Login() {
         const me = meRes?.data ?? {};
         updateUser(me);
 
-        success("Logged in successfully.");
+        success(t("auth.loggedInSuccess"));
 
         const from = location.state?.from?.pathname;
         const fallbackRoute = getRoleHome(normalizeRole(me));
         navigate(from || fallbackRoute, { replace: true });
       } catch {
         logout();
-        const message =
-          "Signed in but could not load your account. Please try again.";
+        const message = t("auth.accountLoadFailed");
         setFormMessage(message);
         notifyError(message);
       }
     } catch (err) {
       const message =
-        err?.response?.data?.message || "Login failed. Please try again.";
+        err?.response?.data?.message || t("auth.loginFailed");
       setFormMessage(message);
       notifyError(message);
     } finally {
@@ -82,15 +83,13 @@ function Login() {
         <div className="order-2 flex items-center">
           <Card className="w-full">
             <h1 className="font-display text-2xl font-semibold tracking-tight text-heritage">
-              Log in
+              {t("auth.logIn")}
             </h1>
-            <p className="mt-2 text-sm text-ink-muted">
-              Enter your username and password to continue.
-            </p>
+            <p className="mt-2 text-sm text-ink-muted">{t("auth.logInHint")}</p>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <Input
-                label="Username"
+                label={t("auth.username")}
                 type="text"
                 value={username}
                 onChange={(e) => {
@@ -106,7 +105,7 @@ function Login() {
               )}
 
               <Input
-                label="Password"
+                label={t("auth.password")}
                 type="password"
                 value={password}
                 onChange={(e) => {
@@ -129,18 +128,18 @@ function Login() {
 
               <div className="pt-2">
                 <Button type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "Logging in..." : "Login"}
+                  {isSubmitting ? t("auth.loggingIn") : t("auth.loginBtn")}
                 </Button>
               </div>
             </form>
 
             <p className="mt-6 text-center text-sm text-ink-muted">
-              New to Zawaya?{" "}
+              {t("auth.newToZawaya")}{" "}
               <Link
                 to="/signup"
                 className="font-semibold text-accent-dim underline decoration-accent/35 underline-offset-2 hover:text-heritage"
               >
-                Create an account
+                {t("auth.createAccount")}
               </Link>
             </p>
           </Card>

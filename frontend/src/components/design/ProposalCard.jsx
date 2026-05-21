@@ -1,5 +1,7 @@
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
 import StatusBadge from "./StatusBadge";
+import { formatMoney, formatDash } from "../../utils/locale";
 
 /**
  * @param {{
@@ -11,9 +13,13 @@ import StatusBadge from "./StatusBadge";
  * }} props
  */
 function ProposalCard({ proposal: p, canAccept, accepting, onAccept, showStatus = false }) {
+  const { t } = useTranslation();
+
   const designerLabel = p.designer_username
-    ? `@${p.designer_username}`
-    : `Designer #${p.designer_id ?? "—"}`;
+    ? t("common.designerUsername", { username: p.designer_username })
+    : t("common.designerNumber", { id: p.designer_id ?? formatDash() });
+
+  const priceLabel = p.price != null ? formatMoney(p.price) : formatDash();
 
   return (
     <article className="rounded-sm border border-sand-deep/70 bg-sand/40 p-4 transition-shadow hover:shadow-sm">
@@ -25,14 +31,16 @@ function ProposalCard({ proposal: p, canAccept, accepting, onAccept, showStatus 
           </div>
           <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">Price</dt>
-              <dd className="font-semibold text-heritage tabular-nums">
-                {p.price != null ? `${Number(p.price).toLocaleString()} SAR` : "—"}
-              </dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">
+                {t("design.proposal.price")}
+              </dt>
+              <dd className="font-semibold text-heritage tabular-nums">{priceLabel}</dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-ink-muted">Timeline</dt>
-              <dd className="font-medium text-ink">{p.expected_time || "—"}</dd>
+              <dt className="text-xs uppercase tracking-wide text-ink-muted">
+                {t("design.proposal.timeline")}
+              </dt>
+              <dd className="font-medium text-ink">{p.expected_time || formatDash()}</dd>
             </div>
           </dl>
           {p.message ? (
@@ -63,7 +71,7 @@ function ProposalCard({ proposal: p, canAccept, accepting, onAccept, showStatus 
         </div>
         {canAccept && onAccept ? (
           <Button type="button" disabled={accepting} onClick={onAccept}>
-            {accepting ? "Selecting…" : "Accept offer"}
+            {accepting ? t("common.selecting") : t("design.acceptOffer")}
           </Button>
         ) : null}
       </div>

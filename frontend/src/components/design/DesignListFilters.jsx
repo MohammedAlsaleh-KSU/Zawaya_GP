@@ -1,7 +1,9 @@
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
 import {
   DEFAULT_DESIGN_FILTERS,
-  DESIGN_SORT_OPTIONS,
+  getDesignSortOptions,
   hasActiveDesignFilters,
 } from "../../utils/designFilters";
 
@@ -15,6 +17,8 @@ const inputClass =
  * }} props
  */
 function DesignListFilters({ filters, onChange }) {
+  const { t, i18n } = useTranslation();
+  const sortOptions = useMemo(() => getDesignSortOptions(), [i18n.language]);
   const active = hasActiveDesignFilters(filters);
 
   return (
@@ -22,14 +26,14 @@ function DesignListFilters({ filters, onChange }) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <label className="block flex-1 max-w-xs">
           <span className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-            Sort by
+            {t("design.sortBy")}
           </span>
           <select
             className={`mt-1 ${inputClass}`}
             value={filters.sort}
             onChange={(e) => onChange({ sort: e.target.value })}
           >
-            {DESIGN_SORT_OPTIONS.map((opt) => (
+            {sortOptions.map((opt) => (
               <option key={opt.id} value={opt.id}>
                 {opt.label}
               </option>
@@ -42,7 +46,7 @@ function DesignListFilters({ filters, onChange }) {
             variant="secondary"
             onClick={() => onChange({ ...DEFAULT_DESIGN_FILTERS })}
           >
-            Reset sort
+            {t("design.resetSort")}
           </Button>
         )}
       </div>

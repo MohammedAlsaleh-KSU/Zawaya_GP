@@ -1,7 +1,9 @@
+import { useTranslation } from "react-i18next";
 import Card from "../Card";
 import Button from "../Button";
 import StatusBadge from "./StatusBadge";
 import { REQUEST_STATUSES } from "../../utils/designStatus";
+import { formatMoney, formatDate, formatDash } from "../../utils/locale";
 
 /**
  * @param {{
@@ -12,6 +14,11 @@ import { REQUEST_STATUSES } from "../../utils/designStatus";
  * }} props
  */
 function OpenRequestCard({ request: req, imageUrl, hasPendingOffer, onSubmitOffer }) {
+  const { t } = useTranslation();
+  const budgetLabel =
+    req.budget != null ? formatMoney(req.budget) : formatDash();
+  const postedDate = req.created_at ? formatDate(req.created_at) : null;
+
   return (
     <Card className="flex flex-col h-full transition-shadow hover:shadow-md">
       {imageUrl ? (
@@ -21,7 +28,7 @@ function OpenRequestCard({ request: req, imageUrl, hasPendingOffer, onSubmitOffe
       ) : null}
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-          Request #{req.id}
+          {t("common.requestNumber", { id: req.id })}
         </p>
         <StatusBadge status={REQUEST_STATUSES.OPEN} />
       </div>
@@ -29,19 +36,19 @@ function OpenRequestCard({ request: req, imageUrl, hasPendingOffer, onSubmitOffe
         {req.description}
       </p>
       <p className="mt-4 text-sm">
-        <span className="text-ink-muted">Budget </span>
-        <span className="font-semibold text-heritage tabular-nums">
-          {req.budget != null ? `${Number(req.budget).toLocaleString()} SAR` : "—"}
-        </span>
+        <span className="text-ink-muted">{t("design.budget")} </span>
+        <span className="font-semibold text-heritage tabular-nums">{budgetLabel}</span>
       </p>
-      {req.created_at && (
+      {postedDate && (
         <p className="mt-1 text-xs text-ink-muted">
-          Posted {new Date(req.created_at).toLocaleDateString()}
+          {t("common.postedOn", { date: postedDate })}
         </p>
       )}
       <div className="mt-5">
         <Button type="button" onClick={onSubmitOffer} disabled={hasPendingOffer}>
-          {hasPendingOffer ? "Offer sent — awaiting customer" : "Submit an offer"}
+          {hasPendingOffer
+            ? t("design.openRequest.pendingOffer")
+            : t("design.openRequest.submitOffer")}
         </Button>
       </div>
     </Card>

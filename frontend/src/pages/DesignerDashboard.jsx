@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
 import Button from "../components/Button";
 import { getOpenRequests } from "../api/requests";
@@ -27,7 +28,7 @@ import DisputeModal from "../components/design/DisputeModal";
 import DesignListFilters from "../components/design/DesignListFilters";
 import CelebrationModal from "../components/design/CelebrationModal";
 import { useCelebration } from "../hooks/useCelebration";
-import { COPY, friendlyDesignError } from "../components/design/copy";
+import { useDesignCopy, friendlyDesignError } from "../components/design/copy";
 
 const TAB_OPEN = "open";
 const TAB_MINE = "mine";
@@ -35,6 +36,8 @@ const TAB_REJECTED = "rejected";
 const TAB_COMPLETED = "completed";
 
 function DesignerDashboard() {
+  const { t } = useTranslation();
+  const COPY = useDesignCopy();
   const { user } = useAuth();
   const { success, error: notifyError } = useNotification();
   const [tab, setTab] = useState(TAB_OPEN);
@@ -157,27 +160,27 @@ function DesignerDashboard() {
     const next = {};
     const priceNum = Number(price);
     if (price === "" || Number.isNaN(priceNum)) {
-      next.price = "Please enter your price as a number.";
+      next.price = t("validation.offerPriceNumber");
     } else if (priceNum <= 0) {
-      next.price = "Price must be greater than zero.";
+      next.price = t("validation.offerPricePositive");
     }
     if (!expectedTime.trim()) {
-      next.expectedTime = "Please tell the customer how long you need.";
+      next.expectedTime = t("validation.offerTimeRequired");
     }
     if (!message.trim()) {
-      next.message = "Please add a short message about your approach.";
+      next.message = t("validation.offerMessageRequired");
     }
     const phone = contactPhone.trim();
     if (!phone) {
-      next.contactPhone = "Phone number is required so customers can reach you.";
+      next.contactPhone = t("validation.offerPhoneRequired");
     } else if (phone.replace(/\D/g, "").length < 7) {
-      next.contactPhone = "Please enter a valid phone number.";
+      next.contactPhone = t("validation.offerPhoneInvalid");
     }
     const email = contactEmail.trim();
     if (!email) {
-      next.contactEmail = "Email is required so customers can reach you.";
+      next.contactEmail = t("validation.offerEmailRequired");
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      next.contactEmail = "Please enter a valid email address.";
+      next.contactEmail = t("validation.offerEmailInvalid");
     }
     return next;
   }
@@ -210,7 +213,7 @@ function DesignerDashboard() {
       await loadMine();
       setTab(TAB_MINE);
     } catch (err) {
-      const msg = friendlyDesignError(err, "We couldn’t send your offer. Please try again.");
+      const msg = friendlyDesignError(err, t("validation.sendOfferFailed"));
       setFormMessage(msg);
       notifyError(msg);
     } finally {
@@ -271,15 +274,24 @@ function DesignerDashboard() {
         active={tab}
         onChange={setTab}
         tabs={[
-          { id: TAB_OPEN, label: "Open requests" },
-          { id: TAB_MINE, label: `My projects (${activeProjects.length})` },
+          { id: TAB_OPEN, label: t("design.tabs.open") },
+          {
+            id: TAB_MINE,
+            label: t("design.tabs.myProjectsCount", {
+              count: activeProjects.length,
+            }),
+          },
           {
             id: TAB_REJECTED,
-            label: `Not selected (${rejectedProjects.length})`,
+            label: t("design.tabs.notSelectedCount", {
+              count: rejectedProjects.length,
+            }),
           },
           {
             id: TAB_COMPLETED,
-            label: `Completed (${completedProjects.length})`,
+            label: t("design.tabs.completedCount", {
+              count: completedProjects.length,
+            }),
           },
         ]}
       />
@@ -290,9 +302,9 @@ function DesignerDashboard() {
           {errorOpen && !loadingOpen && (
             <EmptyState
               icon="!"
-              title="Something went wrong"
+              title={t("common.errorTitle")}
               description={errorOpen}
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={loadOpen}
             />
           )}
@@ -336,9 +348,9 @@ function DesignerDashboard() {
           {errorMine && !loadingMine && (
             <EmptyState
               icon="!"
-              title="Something went wrong"
+              title={t("common.errorTitle")}
               description={errorMine}
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={loadMine}
             />
           )}
@@ -376,9 +388,9 @@ function DesignerDashboard() {
           {errorMine && !loadingMine && (
             <EmptyState
               icon="!"
-              title="Something went wrong"
+              title={t("common.errorTitle")}
               description={errorMine}
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={loadMine}
             />
           )}
@@ -406,9 +418,9 @@ function DesignerDashboard() {
           {errorMine && !loadingMine && (
             <EmptyState
               icon="!"
-              title="Something went wrong"
+              title={t("common.errorTitle")}
               description={errorMine}
-              actionLabel="Try again"
+              actionLabel={t("common.retry")}
               onAction={loadMine}
             />
           )}

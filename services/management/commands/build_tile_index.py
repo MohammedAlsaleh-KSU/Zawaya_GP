@@ -6,25 +6,17 @@ Run this:
   2. Whenever you add new tiles
 
 Usage:
-  python manage.py build_tile_index               # full rebuild (DINOv2 + color)
-  python manage.py build_tile_index --color-only   # fast: recompute color only
+  python manage.py build_tile_index
+  TILE_GPU=1 python manage.py build_tile_index   # Windows: $env:TILE_GPU=1; ...
 """
 
 from django.core.management.base import BaseCommand
-from services.tile_engine import build_index, rebuild_color_index
+from services.tile_engine import build_index
 from services.models import TileProduct
 
 
 class Command(BaseCommand):
     help = 'Embeds all TileProduct images with DINOv2 and builds the similarity index.'
-
-    def add_arguments(self, parser):
-        parser.add_argument(
-            '--color-only',
-            action='store_true',
-            help='Recompute only the Lab color index, reusing existing DINOv2 '
-                 'embeddings (seconds instead of minutes).',
-        )
 
     def handle(self, *args, **options):
         count = TileProduct.objects.count()
@@ -32,12 +24,6 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR(
                 'No tiles in DB. Run import_tiles first.'
             ))
-            return
-
-        if options['color_only']:
-            self.stdout.write(f'Recomputing color index for {count} tiles (no DINOv2)...')
-            rebuild_color_index()
-            self.stdout.write(self.style.SUCCESS('\nColor index rebuilt.'))
             return
 
         self.stdout.write(f'Found {count} tiles. Building index...')

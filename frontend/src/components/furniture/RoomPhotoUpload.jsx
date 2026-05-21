@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { IMAGE_UPLOAD_ACCEPT } from "../../utils/imageUpload";
 
 const acceptAttr = IMAGE_UPLOAD_ACCEPT.join(",");
@@ -7,6 +8,7 @@ const acceptAttr = IMAGE_UPLOAD_ACCEPT.join(",");
  * @param {{ onFile: (file: File) => void, disabled?: boolean, error?: string }} props
  */
 function RoomPhotoUpload({ onFile, disabled = false, error = "" }) {
+  const { t } = useTranslation();
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -53,10 +55,10 @@ function RoomPhotoUpload({ onFile, disabled = false, error = "" }) {
           ${disabled ? "opacity-50 pointer-events-none" : ""}
         `}
       >
-        <p className="text-gray-700 font-medium">Drop your room photo here</p>
-        <p className="text-sm text-gray-500 mt-2">or click to choose a file</p>
+        <p className="text-gray-700 font-medium">{t("furniture.dropRoomPhoto")}</p>
+        <p className="text-sm text-gray-500 mt-2">{t("furniture.orClickRoom")}</p>
         <p className="text-xs text-gray-400 mt-4">
-          JPG, PNG, or WebP — max {Math.round(5)} MB
+          {t("tile.fileHint", { mb: Math.round(5) })}
         </p>
       </div>
 

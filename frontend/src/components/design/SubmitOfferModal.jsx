@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import Input from "../Input";
 import Button from "../Button";
 
@@ -39,6 +40,8 @@ function SubmitOfferModal({
   onPhoneChange,
   onEmailChange,
 }) {
+  const { t } = useTranslation();
+
   if (!request) return null;
 
   const fieldClass =
@@ -61,24 +64,24 @@ function SubmitOfferModal({
             id="offer-modal-title"
             className="font-display text-xl font-semibold text-heritage"
           >
-            Your offer for request #{request.id}
+            {t("design.offerModal.title", { id: request.id })}
           </h2>
           <p className="mt-2 text-sm text-ink-muted line-clamp-3">
             {request.description}
           </p>
           <p className="mt-2 text-xs text-ink-muted">
-            Share your price, timeline, and how you’ll bring this project to life.
+            {t("design.offerModal.subtitle")}
           </p>
         </div>
 
         <form onSubmit={onSubmit} className="p-6 space-y-4">
           <div>
             <Input
-              label="Your price (SAR)"
+              label={t("design.offerModal.priceLabel")}
               type="number"
               value={price}
               onChange={(e) => onPriceChange(e.target.value)}
-              placeholder="e.g. 8500"
+              placeholder={t("design.offerModal.pricePlaceholder")}
             />
             {formErrors.price && (
               <p className="mt-1 text-sm text-red-700">{formErrors.price}</p>
@@ -86,22 +89,24 @@ function SubmitOfferModal({
           </div>
           <div>
             <Input
-              label="Estimated time"
+              label={t("design.offerModal.timeLabel")}
               value={expectedTime}
               onChange={(e) => onExpectedTimeChange(e.target.value)}
-              placeholder="e.g. 2 weeks"
+              placeholder={t("design.offerModal.timePlaceholder")}
             />
             {formErrors.expectedTime && (
               <p className="mt-1 text-sm text-red-700">{formErrors.expectedTime}</p>
             )}
           </div>
           <div className="space-y-1">
-            <label className="block text-sm font-medium text-ink">Message to customer</label>
+            <label className="block text-sm font-medium text-ink">
+              {t("design.offerModal.messageLabel")}
+            </label>
             <textarea
               value={message}
               onChange={(e) => onMessageChange(e.target.value)}
               rows={4}
-              placeholder="Introduce yourself and explain your approach…"
+              placeholder={t("design.offerModal.messagePlaceholder")}
               className={fieldClass}
             />
             {formErrors.message && (
@@ -110,12 +115,12 @@ function SubmitOfferModal({
           </div>
           <div>
             <Input
-              label="Phone number"
+              label={t("design.offerModal.phoneLabel")}
               type="tel"
               autoComplete="tel"
               value={contactPhone}
               onChange={(e) => onPhoneChange(e.target.value)}
-              placeholder="+966 …"
+              placeholder={t("design.offerModal.phonePlaceholder")}
             />
             {formErrors.contactPhone && (
               <p className="mt-1 text-sm text-red-700">{formErrors.contactPhone}</p>
@@ -123,12 +128,12 @@ function SubmitOfferModal({
           </div>
           <div>
             <Input
-              label="Email"
+              label={t("design.offerModal.emailLabel")}
               type="email"
               autoComplete="email"
               value={contactEmail}
               onChange={(e) => onEmailChange(e.target.value)}
-              placeholder="you@example.com"
+              placeholder={t("design.offerModal.emailPlaceholder")}
             />
             {formErrors.contactEmail && (
               <p className="mt-1 text-sm text-red-700">{formErrors.contactEmail}</p>
@@ -143,10 +148,10 @@ function SubmitOfferModal({
 
           <div className="flex gap-3 pt-2">
             <Button type="submit" disabled={submitting}>
-              {submitting ? "Sending…" : "Send offer"}
+              {submitting ? t("common.sending") : t("design.offerModal.sendOffer")}
             </Button>
             <Button type="button" variant="secondary" disabled={submitting} onClick={onClose}>
-              Cancel
+              {t("common.cancel")}
             </Button>
           </div>
         </form>

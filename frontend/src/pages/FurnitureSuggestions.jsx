@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Card from "../components/Card";
 import Button from "../components/Button";
 import RoomPhotoUpload from "../components/furniture/RoomPhotoUpload";
@@ -15,18 +16,41 @@ import {
 import { getApiErrorMessage } from "../utils/apiErrors";
 import { useNotification } from "../context/NotificationContext";
 
-/** Theme names must match `services.Theme` rows (see import/download commands). */
-const THEME_OPTIONS = ["Modern", "Classic", "Neo Classic"];
+/** Theme values must match `services.Theme` rows (see import/download commands). */
+const THEME_VALUES = ["Modern", "Classic", "Neo Classic"];
 
-/** Room types — only Living Room is enabled; others shown as coming soon. */
-const ROOM_OPTIONS = [
-  { value: "Living Room", label: "Living Room", comingSoon: false },
-  { value: "Bedroom", label: "Bedroom", comingSoon: true },
-  { value: "Kitchen", label: "Kitchen", comingSoon: true },
+const ROOM_CONFIG = [
+  { value: "Living Room", labelKey: "furniture.livingRoom", comingSoon: false },
+  { value: "Bedroom", labelKey: "furniture.bedroom", comingSoon: true },
+  { value: "Kitchen", labelKey: "furniture.kitchen", comingSoon: true },
 ];
 
 function FurnitureSuggestions() {
+  const { t, i18n } = useTranslation();
   const { error: notifyError } = useNotification();
+
+  const themeOptions = useMemo(
+    () =>
+      THEME_VALUES.map((value) => ({
+        value,
+        label:
+          value === "Modern"
+            ? t("furniture.modern")
+            : value === "Classic"
+              ? t("furniture.classic")
+              : t("furniture.neoClassic"),
+      })),
+    [t, i18n.language],
+  );
+
+  const roomOptions = useMemo(
+    () =>
+      ROOM_CONFIG.map((r) => ({
+        ...r,
+        label: t(r.labelKey),
+      })),
+    [t, i18n.language],
+  );
   const [phase, setPhase] = useState(
     /** @type {'upload' | 'preview' | 'preferences' | 'generating' | 'results'} */ (
       "upload"
@@ -99,18 +123,18 @@ function FurnitureSuggestions() {
   function validatePreferences() {
     const next = {};
     if (!roomType?.trim()) {
-      next.room_type = "Room type is required.";
+      next.room_type = t("furniture.roomTypeRequired");
     } else if (roomType !== "Living Room") {
-      next.room_type = "Only Living Room is available right now.";
+      next.room_type = t("furniture.onlyLivingRoom");
     }
     if (!theme?.trim()) {
-      next.theme = "Style is required.";
+      next.theme = t("furniture.styleRequired");
     }
     const budgetNum = Number(budget);
     if (budget === "" || Number.isNaN(budgetNum)) {
-      next.budget = "Budget is required and must be a number.";
+      next.budget = t("furniture.budgetRequired");
     } else if (budgetNum <= 0) {
-      next.budget = "Budget must be greater than zero.";
+      next.budget = t("furniture.budgetPositive");
     }
     return next;
   }
@@ -120,7 +144,7 @@ function FurnitureSuggestions() {
     const nextErr = validatePreferences();
     setFieldErrors(nextErr);
     if (Object.keys(nextErr).length > 0) {
-      notifyError("Please fix the form before generating.");
+      notifyError(t("furniture.fixForm"));
       return;
     }
 
@@ -137,15 +161,10 @@ function FurnitureSuggestions() {
       setPhase("results");
       const items = data?.selected_items;
       if (!Array.isArray(items) || items.length === 0) {
-        notifyError(
-          "No furniture items were selected for this room and style. Try Living Room with a budget that fits your catalog.",
-        );
+        notifyError(t("furniture.noItems"));
       }
     } catch (err) {
-      const message = getApiErrorMessage(
-        err,
-        "Could not generate the room. Please try again.",
-      );
+      const message = getApiErrorMessage(err, t("furniture.generateFailed"));
       setGenError(message);
       setPhase("preferences");
       notifyError(message);
@@ -156,11 +175,10 @@ function FurnitureSuggestions() {
     <div>
       <div className="mb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-gray-900">
-          Smart furniture suggestions
+          {t("furniture.title")}
         </h1>
         <p className="mt-2 text-gray-600 text-sm max-w-2xl">
-          Upload a room photo, choose style and budget, and get an AI-staged
-          image plus a list of matching furniture from the catalog.
+          {t("furniture.subtitle")}
         </p>
       </div>
 
@@ -195,39 +213,41 @@ function FurnitureSuggestions() {
                 className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
                 role="alert"
               >
-                <p className="font-medium">Generation failed</p>
+                <p className="font-medium">{t("furniture.generationFailed")}</p>
                 <p className="mt-1">{genError}</p>
                 <div className="mt-3">
                   <Button type="button" onClick={runGeneration}>
-                    Retry
+                    {t("common.retry")}
                   </Button>
                 </div>
               </div>
             ) : null}
 
             <p className="text-xs text-gray-500">
-              Furniture bundles are available for <strong>Living Room</strong>{" "}
-              today. Bedroom and Kitchen are coming soon.
+              {t("furniture.roomBundlesHint", {
+                room: t("furniture.livingRoom"),
+                others: t("furniture.othersComingSoon"),
+              })}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-gray-700">
-                  Room type
+                  {t("furniture.roomType")}
                 </label>
                 <select
                   value={roomType}
                   onChange={(e) => {
-                    const opt = ROOM_OPTIONS.find((r) => r.value === e.target.value);
+                    const opt = roomOptions.find((r) => r.value === e.target.value);
                     if (opt?.comingSoon) return;
                     setRoomType(e.target.value);
                   }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
                 >
-                  {ROOM_OPTIONS.map((r) => (
+                  {roomOptions.map((r) => (
                     <option key={r.value} value={r.value} disabled={r.comingSoon}>
                       {r.label}
-                      {r.comingSoon ? " (coming soon)" : ""}
+                      {r.comingSoon ? t("furniture.comingSoonSuffix") : ""}
                     </option>
                   ))}
                 </select>
@@ -240,16 +260,16 @@ function FurnitureSuggestions() {
 
               <div className="space-y-1">
                 <label className="block text-sm font-medium text-gray-700">
-                  Style (theme)
+                  {t("furniture.styleTheme")}
                 </label>
                 <select
                   value={theme}
                   onChange={(e) => setTheme(e.target.value)}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
                 >
-                  {THEME_OPTIONS.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {themeOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
@@ -261,14 +281,14 @@ function FurnitureSuggestions() {
 
             <div className="space-y-1">
               <label className="block text-sm font-medium text-gray-700">
-                Max budget (SAR)
+                {t("furniture.budgetSar")}
               </label>
               <input
                 type="text"
                 inputMode="decimal"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                placeholder="e.g. 15000"
+                placeholder={t("furniture.budgetPlaceholder")}
                 className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-black/20 focus:border-gray-400"
               />
               {fieldErrors.budget ? (
@@ -278,7 +298,7 @@ function FurnitureSuggestions() {
 
             <div className="flex flex-wrap gap-3">
               <Button type="button" onClick={runGeneration}>
-                Generate design
+                {t("furniture.generateDesign")}
               </Button>
               <Button
                 type="button"
@@ -289,7 +309,7 @@ function FurnitureSuggestions() {
                   setPhase("preview");
                 }}
               >
-                Back to photo
+                {t("furniture.backToPhoto")}
               </Button>
             </div>
           </div>
@@ -301,10 +321,10 @@ function FurnitureSuggestions() {
           <div className="space-y-8">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-medium text-gray-900">
-                Your staged room
+                {t("furniture.stagedRoom")}
               </h2>
               <Button type="button" variant="secondary" onClick={resetAll}>
-                Start over
+                {t("furniture.startOver")}
               </Button>
             </div>
 
@@ -318,13 +338,13 @@ function FurnitureSuggestions() {
               </div>
             ) : (
               <p className="text-sm text-gray-500">
-                No generated image URL returned.
+                {t("furniture.noGeneratedImage")}
               </p>
             )}
 
             <div>
               <h3 className="text-base font-medium text-gray-900 mb-2">
-                Furniture in this design
+                {t("furniture.furnitureInDesign")}
               </h3>
               {result.furniture_placed ? (
                 <p className="text-sm text-gray-600 mb-4">
@@ -345,7 +365,7 @@ function FurnitureSuggestions() {
                 </ul>
               ) : (
                 <p className="text-sm text-gray-500">
-                  No furniture items were returned for this request.
+                  {t("furniture.noItemsReturned")}
                 </p>
               )}
             </div>

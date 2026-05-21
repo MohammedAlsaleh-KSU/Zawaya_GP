@@ -24,7 +24,7 @@ describe("FurnitureSuggestions", () => {
 
   it("shows upload zone initially", () => {
     renderPage();
-    expect(screen.getByText(/Smart furniture suggestions/i)).toBeInTheDocument();
+    expect(screen.getByText(/Smart room ideas/i)).toBeInTheDocument();
     expect(screen.getByText(/Drop your room photo here/i)).toBeInTheDocument();
   });
 

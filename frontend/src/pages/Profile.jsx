@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import Input from "../components/Input";
@@ -11,6 +12,7 @@ import {
   mapApiFieldErrors,
   validatePasswordChangeForm,
 } from "../utils/validation";
+import { formatDash } from "../utils/locale";
 
 const textareaClass =
   "w-full rounded-sm border border-sand-deep bg-parchment px-3 py-2 text-sm text-ink placeholder:text-ink-muted/60 focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent-dim";
@@ -22,7 +24,7 @@ function ReadOnlyField({ label, value, hint }) {
   return (
     <div className="space-y-1">
       <span className="block text-sm font-medium text-ink-muted">{label}</span>
-      <p className={readOnlyValueClass}>{value || "—"}</p>
+      <p className={readOnlyValueClass}>{value || formatDash()}</p>
       {hint ? <p className="text-xs text-ink-muted">{hint}</p> : null}
     </div>
   );
@@ -41,6 +43,7 @@ function ProfileSection({ title, description, children }) {
 }
 
 function Profile() {
+  const { t } = useTranslation();
   const { user, updateUser } = useAuth();
   const { success, error: notifyError } = useNotification();
 
@@ -92,7 +95,7 @@ function Profile() {
         updateUser(profile);
       } catch (err) {
         if (cancelled) return;
-        const message = getApiErrorMessage(err, "Could not load profile.");
+        const message = getApiErrorMessage(err, t("profile.loadFailed"));
         setAccountMessage(message);
         notifyError(message);
         setAccount((prev) => ({
@@ -125,10 +128,10 @@ function Profile() {
   }
 
   function roleLabel() {
-    if (user?.role === ROLES.DESIGNER) return "Designer / Carpenter";
-    if (user?.role === ROLES.CUSTOMER) return "Customer";
-    if (user?.role === ROLES.VENDOR) return "Vendor / Supplier";
-    return user?.role || "—";
+    if (user?.role === ROLES.DESIGNER) return t("profile.roleDesigner");
+    if (user?.role === ROLES.CUSTOMER) return t("profile.roleCustomer");
+    if (user?.role === ROLES.VENDOR) return t("profile.roleVendor");
+    return user?.role || formatDash();
   }
 
   const canEditProfile = flags.is_designer || flags.is_vendor;
@@ -156,13 +159,13 @@ function Profile() {
         experience: profile.experience ?? "",
         company_name: profile.company_name ?? "",
       });
-      success("Account details updated.");
+      success(t("profile.accountUpdated"));
     } catch (err) {
       const fieldErrors = mapApiFieldErrors(err?.response?.data);
       if (Object.keys(fieldErrors).length) {
         setAccountErrors(fieldErrors);
       }
-      const message = getApiErrorMessage(err, "Could not update account.");
+      const message = getApiErrorMessage(err, t("profile.accountUpdateFailed"));
       setAccountMessage(message);
       notifyError(message);
     } finally {
@@ -175,7 +178,7 @@ function Profile() {
     const nextErrors = validatePasswordChangeForm(passwords);
     setPasswordErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      setPasswordMessage("Please fix the errors below.");
+      setPasswordMessage(t("validation.fixBeforeSubmit"));
       return;
     }
 
@@ -192,7 +195,7 @@ function Profile() {
         newPassword: "",
         confirmPassword: "",
       });
-      success("Password updated successfully.");
+      success(t("profile.passwordUpdated"));
     } catch (err) {
       const fieldErrors = mapApiFieldErrors(err?.response?.data);
       const mapped = {};
@@ -208,7 +211,7 @@ function Profile() {
       if (Object.keys(mapped).length) {
         setPasswordErrors(mapped);
       }
-      const message = getApiErrorMessage(err, "Could not update password.");
+      const message = getApiErrorMessage(err, t("profile.passwordUpdateFailed"));
       setPasswordMessage(message);
       notifyError(message);
     } finally {
@@ -219,7 +222,7 @@ function Profile() {
   if (isLoading) {
     return (
       <div className="max-w-2xl">
-        <p className="text-sm text-ink-muted">Loading your profile…</p>
+        <p className="text-sm text-ink-muted">{t("profile.loading")}</p>
       </div>
     );
   }
@@ -228,41 +231,41 @@ function Profile() {
     <div className="max-w-2xl space-y-8">
       <div>
         <h1 className="font-display text-3xl font-semibold tracking-tight text-heritage">
-          Account settings
+          {t("profile.title")}
         </h1>
         <p className="mt-2 text-sm text-ink-muted leading-relaxed">
-          View your account details and update your password or profile information.
+          {t("profile.subtitle")}
         </p>
       </div>
 
       <ProfileSection
-        title="Account details"
-        description="Username and email are set when you register and cannot be changed here."
+        title={t("profile.accountDetails")}
+        description={t("profile.accountDesc")}
       >
         <form onSubmit={handleAccountSubmit} className="space-y-4" noValidate>
           <ReadOnlyField
-            label="Username"
+            label={t("auth.username")}
             value={account.username}
-            hint="Used to sign in."
+            hint={t("profile.usernameHint")}
           />
           <ReadOnlyField
-            label="Email address"
+            label={t("auth.email")}
             value={account.email}
-            hint="Used for account-related communication."
+            hint={t("profile.emailHint")}
           />
-          <ReadOnlyField label="Account type" value={roleLabel()} />
+          <ReadOnlyField label={t("profile.accountType")} value={roleLabel()} />
 
           {flags.is_designer && (
             <div className="space-y-1">
               <label className="block text-sm font-medium text-ink-muted">
-                Professional experience
+                {t("profile.experience")}
               </label>
               <textarea
                 value={account.experience}
                 onChange={(e) => updateAccountField("experience", e.target.value)}
                 rows={4}
                 className={textareaClass}
-                placeholder="Tell customers about your background and specialties…"
+                placeholder={t("profile.experiencePlaceholder")}
               />
               {accountErrors.experience && (
                 <p className="text-sm text-red-700" role="alert">
@@ -275,10 +278,10 @@ function Profile() {
           {flags.is_vendor && (
             <>
               <Input
-                label="Company name"
+                label={t("profile.companyName")}
                 value={account.company_name}
                 onChange={(e) => updateAccountField("company_name", e.target.value)}
-                placeholder="Your business name"
+                placeholder={t("profile.companyPlaceholder")}
               />
               {accountErrors.company_name && (
                 <p className="text-sm text-red-700" role="alert">
@@ -297,7 +300,7 @@ function Profile() {
           {canEditProfile && (
             <div className="pt-2">
               <Button type="submit" disabled={savingAccount}>
-                {savingAccount ? "Saving…" : "Save changes"}
+                {savingAccount ? t("profile.saving") : t("profile.saveChanges")}
               </Button>
             </div>
           )}
@@ -305,12 +308,12 @@ function Profile() {
       </ProfileSection>
 
       <ProfileSection
-        title="Password & security"
-        description="Choose a strong password you do not use on other sites."
+        title={t("profile.passwordSecurity")}
+        description={t("profile.passwordDesc")}
       >
         <form onSubmit={handlePasswordSubmit} className="space-y-4" noValidate>
           <Input
-            label="Current password"
+            label={t("profile.currentPassword")}
             name="current-password"
             type="password"
             autoComplete="current-password"
@@ -325,14 +328,14 @@ function Profile() {
           )}
 
           <Input
-            label="New password"
+            label={t("profile.newPassword")}
             name="new-password"
             type="password"
             autoComplete="new-password"
             value={passwords.newPassword}
             onChange={(e) => updatePasswordField("newPassword", e.target.value)}
-            placeholder="At least 8 characters"
-            hint="Use at least 8 characters with letters and numbers."
+            placeholder={t("authPlaceholders.password")}
+            hint={t("profile.passwordFieldHint")}
           />
           {passwordErrors.newPassword && (
             <p className="text-sm text-red-700" role="alert">
@@ -341,13 +344,13 @@ function Profile() {
           )}
 
           <Input
-            label="Confirm new password"
+            label={t("profile.confirmPassword")}
             name="confirm-password"
             type="password"
             autoComplete="new-password"
             value={passwords.confirmPassword}
             onChange={(e) => updatePasswordField("confirmPassword", e.target.value)}
-            placeholder="Repeat new password"
+            placeholder={t("profile.repeatPassword")}
           />
           {passwordErrors.confirmPassword && (
             <p className="text-sm text-red-700" role="alert">
@@ -363,7 +366,7 @@ function Profile() {
 
           <div className="pt-2">
             <Button type="submit" disabled={savingPassword}>
-              {savingPassword ? "Updating…" : "Update password"}
+              {savingPassword ? t("profile.updating") : t("profile.updatePassword")}
             </Button>
           </div>
         </form>

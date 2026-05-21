@@ -1,7 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
 import { useNotification } from "../context/NotificationContext";
 import { ROLES } from "../utils/roles";
+import LanguageSwitcher from "./LanguageSwitcher";
 
 const navLink =
   "text-stone-300/90 hover:text-accent transition-colors duration-200 text-sm font-medium";
@@ -10,16 +12,17 @@ const navBtnPrimary =
   "px-4 py-2 rounded-sm bg-accent text-heritage font-semibold text-sm tracking-wide hover:bg-accent-hover transition-colors duration-200";
 
 const accountGroup =
-  "flex flex-wrap items-center gap-x-4 gap-y-2 sm:border-l sm:border-white/15 sm:pl-5";
+  "flex flex-wrap items-center gap-x-4 gap-y-2 sm:border-s sm:border-white/15 sm:ps-5";
 
 function Navbar() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuth();
   const { info } = useNotification();
 
   function handleLogout() {
     logout();
-    info("You have been logged out.");
+    info(t("nav.loggedOut"));
     navigate("/login", { replace: true });
   }
 
@@ -33,7 +36,7 @@ function Navbar() {
         <Link
           to="/"
           className="flex items-center shrink-0 gap-3"
-          aria-label="Zawaya home"
+          aria-label={t("nav.zawayaHome")}
         >
           <img
             src="/zawaya-logo.png"
@@ -48,10 +51,12 @@ function Navbar() {
           </span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 justify-start sm:justify-end">
+        <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 justify-start sm:justify-end">
+          <LanguageSwitcher />
+
           {!isAuthenticated && (
             <Link to="/" className={navLink}>
-              Home
+              {t("nav.home")}
             </Link>
           )}
 
@@ -60,57 +65,57 @@ function Navbar() {
               {isCustomer && (
                 <>
                   <Link to="/tile-matching" className={navLink}>
-                    Tile matching
+                    {t("nav.tileMatching")}
                   </Link>
                   <Link to="/furniture-suggestions" className={navLink}>
-                    Room ideas
+                    {t("nav.roomIdeas")}
                   </Link>
                   <Link to="/make-my-design/customer" className={navLink}>
-                    Customer dashboard
+                    {t("nav.customerDashboard")}
                   </Link>
                 </>
               )}
               {isDesigner && (
                 <Link to="/make-my-design/designer" className={navLink}>
-                  Designer dashboard
+                  {t("nav.designerDashboard")}
                 </Link>
               )}
               {isVendor && (
                 <>
                   <Link to="/" className={navLink}>
-                    Home
+                    {t("nav.home")}
                   </Link>
                   <Link to="/vendor" className={navLink}>
-                    Supplier hub
+                    {t("nav.supplierHub")}
                   </Link>
                 </>
               )}
               <div className={accountGroup}>
                 <Link to="/profile" className={navLink}>
-                  Profile
+                  {t("nav.profile")}
                 </Link>
                 <Link to="/contact" className={navLink}>
-                  Need help?
+                  {t("nav.needHelp")}
                 </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
                   className={navBtnPrimary}
                 >
-                  Logout
+                  {t("nav.logout")}
                 </button>
               </div>
             </>
           ) : (
             <>
               <Link to="/contact" className={navLink}>
-                Need help?
+                {t("nav.needHelp")}
               </Link>
               <Link to="/login" className={navLink}>
-                Login
+                {t("nav.login")}
               </Link>
               <Link to="/signup" className={navBtnPrimary}>
-                Sign up
+                {t("nav.signUp")}
               </Link>
             </>
           )}

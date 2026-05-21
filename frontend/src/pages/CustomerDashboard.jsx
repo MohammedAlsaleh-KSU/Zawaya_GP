@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../components/Button";
 import { getMyRequests } from "../api/requests";
@@ -25,12 +26,14 @@ import DisputeModal from "../components/design/DisputeModal";
 import DesignListFilters from "../components/design/DesignListFilters";
 import CelebrationModal from "../components/design/CelebrationModal";
 import { useCelebration } from "../hooks/useCelebration";
-import { COPY, friendlyDesignError } from "../components/design/copy";
+import { useDesignCopy, friendlyDesignError } from "../components/design/copy";
 
 const TAB_ACTIVE = "active";
 const TAB_COMPLETED = "completed";
 
 function CustomerDashboard() {
+  const { t } = useTranslation();
+  const COPY = useDesignCopy();
   const navigate = useNavigate();
   const { success, error: notifyError } = useNotification();
   const [requests, setRequests] = useState([]);
@@ -154,9 +157,9 @@ function CustomerDashboard() {
       {error && !loading && (
         <EmptyState
           icon="!"
-          title="Something went wrong"
+          title={t("common.errorTitle")}
           description={error}
-          actionLabel="Try again"
+          actionLabel={t("common.retry")}
           onAction={load}
         />
       )}
@@ -166,10 +169,15 @@ function CustomerDashboard() {
           active={tab}
           onChange={setTab}
           tabs={[
-            { id: TAB_ACTIVE, label: `Active (${activeRequests.length})` },
+            {
+              id: TAB_ACTIVE,
+              label: t("design.tabs.activeCount", { count: activeRequests.length }),
+            },
             {
               id: TAB_COMPLETED,
-              label: `Completed (${completedRequests.length})`,
+              label: t("design.tabs.completedCount", {
+                count: completedRequests.length,
+              }),
             },
           ]}
         />
@@ -178,7 +186,7 @@ function CustomerDashboard() {
       {!loading && !error && requests.length === 0 && (
         <EmptyState
           title={COPY.customer.emptyAll}
-          description="Tell us about your space and receive offers from talented designers."
+          description={t("design.emptyAllDesc")}
           actionLabel={COPY.customer.emptyAllCta}
           onAction={() => navigate("/make-my-design/request")}
         />

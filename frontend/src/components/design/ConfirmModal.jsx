@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import Button from "../Button";
 
 /**
@@ -17,13 +18,15 @@ function ConfirmModal({
   open,
   title,
   body,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel,
+  cancelLabel,
   variant = "primary",
   busy = false,
   onConfirm,
   onCancel,
 }) {
+  const { t } = useTranslation();
+
   if (!open) return null;
 
   return (
@@ -47,7 +50,7 @@ function ConfirmModal({
         <p className="mt-3 text-sm text-ink-muted leading-relaxed">{body}</p>
         <div className="mt-6 flex flex-wrap gap-3 justify-end">
           <Button type="button" variant="secondary" disabled={busy} onClick={onCancel}>
-            {cancelLabel}
+            {cancelLabel ?? t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -55,7 +58,7 @@ function ConfirmModal({
             disabled={busy}
             onClick={onConfirm}
           >
-            {busy ? "Please wait…" : confirmLabel}
+            {busy ? t("common.pleaseWait") : (confirmLabel ?? t("common.confirm"))}
           </Button>
         </div>
       </div>

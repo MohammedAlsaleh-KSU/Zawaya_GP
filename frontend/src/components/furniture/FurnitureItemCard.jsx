@@ -1,11 +1,15 @@
+import { useTranslation } from "react-i18next";
+import { formatMoney, formatDash } from "../../utils/locale";
+
 /**
  * @param {{ item: { id: number, name: string, category?: string, price?: number|null, image_url?: string|null }, onSelect: () => void }} props
  */
 function FurnitureItemCard({ item, onSelect }) {
+  const { t } = useTranslation();
   const priceLabel =
     item.price != null && item.price !== ""
-      ? `${Number(item.price).toLocaleString()} SAR`
-      : "—";
+      ? formatMoney(item.price)
+      : formatDash();
 
   return (
     <button
@@ -22,14 +26,14 @@ function FurnitureItemCard({ item, onSelect }) {
             loading="lazy"
           />
         ) : (
-          <span className="text-gray-400 text-sm">No image</span>
+          <span className="text-gray-400 text-sm">{t("design.noImage")}</span>
         )}
       </div>
       <div className="p-3">
         <p className="font-medium text-gray-900 line-clamp-2 text-sm">
           {item.name}
         </p>
-        <p className="text-xs text-gray-500 mt-0.5">{item.category || "—"}</p>
+        <p className="text-xs text-gray-500 mt-0.5">{item.category || formatDash()}</p>
         <p className="text-sm text-gray-700 mt-1">{priceLabel}</p>
       </div>
     </button>
